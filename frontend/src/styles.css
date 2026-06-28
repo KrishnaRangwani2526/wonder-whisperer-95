@@ -1,0 +1,173 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent2: var(--accent2);
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+:root {
+  --radius: 0.75rem;
+  /* Clean white minimalist — travel palette
+     Single brand gradient: teal → indigo → coral, used sparingly */
+  --background: oklch(1 0 0);                 /* pure white */
+  --foreground: oklch(0.18 0.02 250);         /* deep slate ink */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.02 250);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.02 250);
+
+  --primary: oklch(0.55 0.13 200);            /* teal */
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.975 0.005 240);        /* soft gray surface */
+  --secondary-foreground: oklch(0.22 0.02 250);
+  --muted: oklch(0.97 0.005 240);
+  --muted-foreground: oklch(0.5 0.01 245);
+  --accent: oklch(0.96 0.018 220);
+  --accent-foreground: oklch(0.22 0.02 250);
+  --destructive: oklch(0.6 0.21 27);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.92 0.005 240);
+  --input: oklch(0.92 0.005 240);
+  --ring: oklch(0.55 0.13 200);
+
+  --brand: oklch(0.55 0.13 200);              /* teal */
+  --brand-soft: oklch(0.96 0.02 200);
+  --accent2: oklch(0.62 0.18 25);             /* coral */
+
+  /* Single signature gradient (used sparingly: hero word, primary CTA, accent rule) */
+  --gradient-brand: linear-gradient(120deg, oklch(0.6 0.14 200) 0%, oklch(0.55 0.16 270) 50%, oklch(0.65 0.18 25) 100%);
+  --gradient-brand-soft: linear-gradient(120deg, oklch(0.97 0.03 200) 0%, oklch(0.97 0.03 270) 50%, oklch(0.97 0.03 25) 100%);
+  --gradient-hero: radial-gradient(1200px 600px at 80% -10%, oklch(0.95 0.05 200 / 60%), transparent 60%),
+                   radial-gradient(900px 500px at -10% 10%, oklch(0.96 0.04 25 / 50%), transparent 60%);
+
+  --shadow-soft: 0 1px 2px oklch(0.18 0.02 250 / 4%), 0 4px 16px -8px oklch(0.18 0.02 250 / 8%);
+  --shadow-card: 0 2px 4px oklch(0.18 0.02 250 / 4%), 0 12px 32px -12px oklch(0.18 0.02 250 / 12%);
+  --shadow-glow: 0 0 0 1px oklch(0.55 0.13 200 / 18%), 0 16px 48px -16px oklch(0.55 0.13 200 / 30%);
+}
+
+.dark {
+  --background: oklch(0.16 0.015 250);
+  --foreground: oklch(0.97 0.005 240);
+  --card: oklch(0.2 0.015 250);
+  --card-foreground: oklch(0.97 0.005 240);
+  --popover: oklch(0.2 0.015 250);
+  --popover-foreground: oklch(0.97 0.005 240);
+  --primary: oklch(0.72 0.13 200);
+  --primary-foreground: oklch(0.15 0.02 250);
+  --secondary: oklch(0.24 0.015 250);
+  --secondary-foreground: oklch(0.97 0.005 240);
+  --muted: oklch(0.24 0.015 250);
+  --muted-foreground: oklch(0.7 0.01 245);
+  --accent: oklch(0.26 0.02 220);
+  --accent-foreground: oklch(0.97 0.005 240);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.72 0.13 200);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Brand gradient utilities (single signature gradient) */
+@utility bg-brand {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-soft {
+  background-image: var(--gradient-brand-soft);
+}
+@utility bg-hero {
+  background-image: var(--gradient-hero);
+}
+@utility text-brand-gradient {
+  background-image: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility ring-brand {
+  box-shadow: var(--shadow-glow);
+}
+@utility shadow-soft { box-shadow: var(--shadow-soft); }
+@utility shadow-card { box-shadow: var(--shadow-card); }
+
+/* Legacy aliases (older route files still use these — map them to clean tokens) */
+@utility bg-sunset { background-image: var(--gradient-brand); }
+@utility bg-ocean-grad { background-image: var(--gradient-brand); }
+@utility bg-jungle-grad { background-image: var(--gradient-brand); }
+@utility bg-spice-grad { background-image: var(--gradient-brand); }
+@utility bg-jungle { background-image: var(--gradient-brand); }
+@utility shadow-glass { box-shadow: var(--shadow-soft); }
+@utility glass {
+  background: color-mix(in oklch, white 80%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid color-mix(in oklch, white 60%, transparent);
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@utility animate-float {
+  animation: float-slow 7s ease-in-out infinite;
+}
+
+@utility mask-fade-x {
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@utility animate-marquee {
+  animation: marquee 55s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float, .animate-marquee { animation: none !important; }
+}
