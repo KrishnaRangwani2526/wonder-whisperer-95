@@ -236,16 +236,16 @@ async def analyze(req: AnalyzeReq):
     if not text:
         return {"error": "Provide text, a URL, or a PDF."}
 
-    # Run the new Gemini structured analyzer + legacy heuristics in parallel.
-    structured_task = asyncio.create_task(analyze_itinerary(text))
+    # Run the new Gemini structured analyzer (await directly)
+    structured = await analyze_itinerary(text)
     legacy = analyze_text(text)
-    structured = await structured_task
 
     return {
         **structured,
         "legacy": legacy,
         "input_chars": len(text),
     }
+
 
 
 
