@@ -76,18 +76,41 @@ ANALYZER_SCHEMA = {
 }
 
 PROMPT_TEMPLATE = """You are a senior India-focused travel auditor.
-Analyse the itinerary text below and return STRICT JSON only.
+Analyse the itinerary below and return STRICT JSON ONLY matching this EXACT schema
+(do not rename, add, or omit fields):
 
-Use realistic 2026 INR pricing for an Indian traveler. If a value isn't stated, infer it sensibly.
-- experience_score: integers 1-10 each
-- pace: "light" (1-2 activities), "moderate" (3), "heavy" (4+)
-- pace_warnings: flag any heavy day with fatigue risk
-- pros: 3-5 concrete strengths
-- cons: 3-5 concrete weaknesses
-- optimization_tips: 3-5 actionable rearrangements / swaps (mention day numbers)
-- cheaper_alternatives: 2-4 specific hotel/route swaps with rough INR savings
-- cost_breakdown.total_inr must equal the sum of the other 5 cost fields
-- vibe_summary: one tight 2-sentence verdict
+{{
+  "title": "<short label>",
+  "destinations": ["<city>", "..."],
+  "duration_days": <int>,
+  "travelers": <int>,
+  "days": [
+    {{"day": 1, "title": "<focus>", "activities": ["a","b"], "pace": "light|moderate|heavy"}}
+  ],
+  "cost_breakdown": {{
+    "flights_inr": <int>, "hotels_inr": <int>, "activities_inr": <int>,
+    "food_inr": <int>, "transport_inr": <int>, "total_inr": <int>
+  }},
+  "experience_score": {{
+    "budget_efficiency": <int 1-10>,
+    "comfort": <int 1-10>,
+    "exploration": <int 1-10>,
+    "value_for_money": <int 1-10>
+  }},
+  "pros": ["..."],
+  "cons": ["..."],
+  "pace_warnings": ["Day N: ..."],
+  "optimization_tips": ["Day N: ..."],
+  "cheaper_alternatives": ["Swap X for Y to save ₹Z"],
+  "vibe_summary": "<2 sentence verdict>"
+}}
+
+Rules:
+- Use realistic 2026 INR for an Indian traveler.
+- cost_breakdown.total_inr MUST equal flights+hotels+activities+food+transport.
+- experience_score values are integers 1-10.
+- cheaper_alternatives is a flat array of strings (not objects).
+- 3-5 items in pros, cons, optimization_tips.
 
 ITINERARY:
 \"\"\"
