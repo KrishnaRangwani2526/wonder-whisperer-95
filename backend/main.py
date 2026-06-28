@@ -315,18 +315,20 @@ async def book_search(req: BookReq):
     # Get mock data if real APIs fail or return nothing
     mock_flights = search_flights(req.destination_id, req.travelers)
     flights = real_flights if real_flights else mock_flights
-    
+
+    # Apply the 50/20/20/10 ranking formula
+    flights = rank_flights(flights)
+
     trains = search_trains(req.destination_id, req.travelers)
     hotels = search_hotels(req.destination_id, req.nights, req.travelers)
-    
-    # Calculate best combo with real-ish data
+
     cheapest_flight = flights[0] if flights else None
     cheapest_train = trains[0] if trains else None
-    
+
     transit = cheapest_flight
     if cheapest_train and (not transit or cheapest_train["price_inr"] < transit["price_inr"]):
         transit = cheapest_train
-        
+
     return {
         "flights": flights,
         "trains": trains,
@@ -336,7 +338,53 @@ async def book_search(req: BookReq):
             "hotel": hotels[1] if len(hotels) > 1 else (hotels[0] if hotels else None),
             "total_inr": (transit["price_inr"] if transit else 0) + (hotels[1]["total_inr"] if len(hotels) > 1 else 0)
         },
+        "source": flights[0].get("source") if flights else "none",
     }
+
+
+class FlexSearchReq(BaseModel):
+    origin: str = "DEL"
+    destination: str
+    date: str  # YYYY-MM-DD
+    flex_days: int = 3
+    travelers: int = 1
+
+
+@app.post("/book/flex-search")
+async def book_flex_search(req: FlexSearchReq):
+    """Search across ±flex_days and report the cheapest date + savings."""
+    from datetime import datetime, timedelta
+    base = datetime.strptime(req.date, "%Y-%m-%d")
+    dates = [(base + timedelta(days=delta)).strftime("%Y-%m-%d")
+             for delta in range(-req.flex_days, req.flex_days + 1)]
+
+    duffel_api = DuffelBookingAPI()
+
+    async def _one(d):
+        try:
+            offers = await duffel_api.search_offers(req.origin, req.destination, d, req.travelers)
+            offers = rank_flights(offers)
+            cheapest = min((o["price_inr"] for o in offers if o.get("price_inr")), default=None)
+            return {"date": d, "cheapest_inr": cheapest, "count": len(offers), "top": offers[:3]}
+        except Exception as e:
+            return {"date": d, "cheapest_inr": None, "count": 0, "error": str(e)}
+
+    by_date = await asyncio.gather(*[_one(d) for d in dates])
+    valid = [r for r in by_date if r.get("cheapest_inr")]
+    if not valid:
+        return {"results": by_date, "best": None, "savings_inr": 0, "hint": "No live offers found across the date window."}
+
+    best = min(valid, key=lambda r: r["cheapest_inr"])
+    requested = next((r for r in by_date if r["date"] == req.date), None)
+    requested_price = requested["cheapest_inr"] if requested and requested.get("cheapest_inr") else best["cheapest_inr"]
+    savings = max(0, (requested_price or 0) - best["cheapest_inr"])
+    shift = (datetime.strptime(best["date"], "%Y-%m-%d") - base).days
+    hint = (
+        f"If you shift your trip by {abs(shift)} day{'s' if abs(shift) != 1 else ''}, "
+        f"you can save ₹{savings:,}."
+    ) if savings > 0 else "Your requested date is already the cheapest in this window."
+    return {"results": by_date, "best": best, "savings_inr": savings, "shift_days": shift, "hint": hint}
+
 
 
 @app.post("/travel/route")
