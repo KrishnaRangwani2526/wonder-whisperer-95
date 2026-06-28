@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Plane, Train, Hotel, ExternalLink, Save, User, Check, Star } from "lucide-react";
+import { Plane, Train, Hotel, ExternalLink, Save, User, Check, Star, Sparkles, Loader2, Calendar, TrendingDown } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
 import { api } from "@/lib/api";
 import { PageHero } from "@/components/PageHero";
+import { FlexPriceLine } from "@/components/charts";
+
 
 const PROFILE_KEY = "wc.travelerProfile";
 type Tab = "flights" | "trains" | "hotels";
@@ -210,12 +212,15 @@ function BookPage() {
         </div>
       </section>
 
+      <FlexSearchPanel />
+
       <section className="mx-auto max-w-7xl px-4 pb-12">
         <div className="rounded-2xl border border-dashed border-border bg-secondary/40 p-5 text-sm text-muted-foreground">
-          <b className="text-foreground">How ranking works:</b> options are sorted by total price for your travelers/nights.
-          "One-tap book" pre-fills the official site URL — you finish payment there. We never store payment info.
+          <b className="text-foreground">Ranking formula:</b> 50% cheapest fare · 20% shortest duration · 20% fewest stops · 10% airline rating.
+          One-tap book pre-fills the official site — you finish payment there. We never store payment info.
         </div>
       </section>
+
     </div>
   );
 }
@@ -314,3 +319,80 @@ function HotelRow({ h, nights, best }: { h: HotelOption; nights: number; best: b
 function Empty({ msg }: { msg: string }) {
   return <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{msg}</div>;
 }
+
+function FlexSearchPanel() {
+  const [origin, setOrigin] = useState("DEL");
+  const [dest, setDest] = useState("GOI");
+  const today = useMemo(() => {
+    const d = new Date(); d.setDate(d.getDate() + 30);
+    return d.toISOString().slice(0, 10);
+  }, []);
+  const [date, setDate] = useState(today);
+  const [flex, setFlex] = useState(3);
+  const [busy, setBusy] = useState(false);
+  const [data, setData] = useState<any>(null);
+
+  async function run() {
+    setBusy(true);
+    try {
+      const r = await api.flexSearch({ origin: origin.toUpperCase(), destination: dest.toUpperCase(), date, flex_days: flex, travelers: 1 });
+      setData(r);
+    } catch {
+      setData({ hint: "Backend offline — start uvicorn to use live flex search." });
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="mx-auto max-w-7xl px-4 pb-10">
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-7">
+        <div className="mb-4 flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-brand" />
+          <h3 className="font-display font-bold text-foreground">Cheapest-day finder · ±{flex} days</h3>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-5">
+          <Field label="Origin IATA"><input className={inp} value={origin} onChange={(e) => setOrigin(e.target.value)} maxLength={3} /></Field>
+          <Field label="Dest IATA"><input className={inp} value={dest} onChange={(e) => setDest(e.target.value)} maxLength={3} /></Field>
+          <Field label="Date"><input type="date" className={inp} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label={`Flex ±${flex}`}><input type="range" min={1} max={5} value={flex} onChange={(e) => setFlex(+e.target.value)} className="w-full accent-[var(--brand)]" /></Field>
+          <div className="flex items-end">
+            <button onClick={run} disabled={busy} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-50">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calendar className="h-4 w-4" />} Search
+            </button>
+          </div>
+        </div>
+        {data && (
+          <div className="mt-5 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+            <div className="rounded-xl border border-border bg-background p-4">
+              <div className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Cheapest fare by day</div>
+              {data.results?.length ? <FlexPriceLine data={data.results} /> : <div className="py-6 text-center text-sm text-muted-foreground">No live offers in this window.</div>}
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <div className="flex items-center gap-2 text-emerald-900">
+                <TrendingDown className="h-4 w-4" />
+                <span className="text-xs font-semibold uppercase tracking-wider">AI suggestion</span>
+              </div>
+              {data.best && (
+                <div className="mt-2 font-display text-2xl font-bold text-emerald-900">
+                  ₹{data.best.cheapest_inr?.toLocaleString("en-IN")}
+                  <span className="ml-1 text-xs font-normal text-emerald-900/70">on {data.best.date}</span>
+                </div>
+              )}
+              <p className="mt-2 text-sm text-emerald-900/85">{data.hint}</p>
+              {data.best?.top?.length > 0 && (
+                <div className="mt-3 space-y-1.5 text-xs text-emerald-900/80">
+                  {data.best.top.slice(0, 3).map((o: any) => (
+                    <div key={o.id} className="flex items-center justify-between border-t border-emerald-200 pt-1.5">
+                      <span>{o.airline} {o.flight_number} · {o.stops}stop · ⭐{o.airline_rating}</span>
+                      <span className="font-bold">₹{o.price_inr?.toLocaleString("en-IN")}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+

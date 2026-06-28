@@ -6,6 +6,7 @@ All data is local; nothing leaves your machine.
 from typing import List, Optional, Dict, Any
 import os
 import sys
+import asyncio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -28,6 +29,8 @@ from engines.route import optimize_route, nearby_pings
 from engines.sightsee import gallery_for, all_destination_cards
 from engines.flight_apis import FlightDataAPI
 from engines.duffel_booking import DuffelBookingAPI
+from engines.airline_ratings import rank_flights
+from engines.analyzer import analyze_itinerary
 
 # Imported from the new dedicated AI Agent folder
 from ai_agent.analyze import analyze_text
@@ -78,6 +81,8 @@ class RankReq(BaseModel):
 class AnalyzeReq(BaseModel):
     text: str = ""
     url: Optional[str] = None
+    pdf_base64: Optional[str] = None  # raw base64 PDF body, no data: prefix needed
+    mode: Optional[str] = None  # "text" | "url" | "pdf" — optional hint
 
 
 class PlanReq(BaseModel):
@@ -203,24 +208,45 @@ def do_rank(req: RankReq):
 
 @app.post("/analyze")
 async def analyze(req: AnalyzeReq):
-    text = req.text
-    
+    """Itinerary analyzer — accepts text, URL, or base64 PDF.
+    Returns structured JSON: scores, pros/cons, pace warnings, cost breakdown."""
+    text = (req.text or "").strip()
+
     if req.url:
         scraped = await scrape_url(req.url)
         if scraped:
             text = scraped
         else:
             return {"error": "Could not scrape the provided URL."}
-            
-    # Now analyze the text (either provided or scraped)
-    results = analyze_text(text)
-    
-    # Enrich with AI if possible
-    agent = TravelAgentAI()
-    summary = await agent.chat(f"Summarize this travel itinerary and give it a 'Vibe' score out of 10. Text: {text[:2000]}")
-    results["ai_summary"] = summary
-    
-    return results
+
+    if req.pdf_base64:
+        try:
+            import base64, tempfile
+            from ai_agent.scraper import extract_pdf_text
+            pdf_bytes = base64.b64decode(req.pdf_base64.split(",")[-1])
+            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
+                f.write(pdf_bytes)
+                pdf_path = f.name
+            extracted = extract_pdf_text(pdf_path)
+            if extracted:
+                text = extracted
+        except Exception as e:
+            return {"error": f"PDF parsing failed: {e}"}
+
+    if not text:
+        return {"error": "Provide text, a URL, or a PDF."}
+
+    # Run the new Gemini structured analyzer (await directly)
+    structured = await analyze_itinerary(text)
+    legacy = analyze_text(text)
+
+    return {
+        **structured,
+        "legacy": legacy,
+        "input_chars": len(text),
+    }
+
+
 
 
 @app.post("/plan")
@@ -289,18 +315,20 @@ async def book_search(req: BookReq):
     # Get mock data if real APIs fail or return nothing
     mock_flights = search_flights(req.destination_id, req.travelers)
     flights = real_flights if real_flights else mock_flights
-    
+
+    # Apply the 50/20/20/10 ranking formula
+    flights = rank_flights(flights)
+
     trains = search_trains(req.destination_id, req.travelers)
     hotels = search_hotels(req.destination_id, req.nights, req.travelers)
-    
-    # Calculate best combo with real-ish data
+
     cheapest_flight = flights[0] if flights else None
     cheapest_train = trains[0] if trains else None
-    
+
     transit = cheapest_flight
     if cheapest_train and (not transit or cheapest_train["price_inr"] < transit["price_inr"]):
         transit = cheapest_train
-        
+
     return {
         "flights": flights,
         "trains": trains,
@@ -310,7 +338,53 @@ async def book_search(req: BookReq):
             "hotel": hotels[1] if len(hotels) > 1 else (hotels[0] if hotels else None),
             "total_inr": (transit["price_inr"] if transit else 0) + (hotels[1]["total_inr"] if len(hotels) > 1 else 0)
         },
+        "source": flights[0].get("source") if flights else "none",
     }
+
+
+class FlexSearchReq(BaseModel):
+    origin: str = "DEL"
+    destination: str
+    date: str  # YYYY-MM-DD
+    flex_days: int = 3
+    travelers: int = 1
+
+
+@app.post("/book/flex-search")
+async def book_flex_search(req: FlexSearchReq):
+    """Search across ±flex_days and report the cheapest date + savings."""
+    from datetime import datetime, timedelta
+    base = datetime.strptime(req.date, "%Y-%m-%d")
+    dates = [(base + timedelta(days=delta)).strftime("%Y-%m-%d")
+             for delta in range(-req.flex_days, req.flex_days + 1)]
+
+    duffel_api = DuffelBookingAPI()
+
+    async def _one(d):
+        try:
+            offers = await duffel_api.search_offers(req.origin, req.destination, d, req.travelers)
+            offers = rank_flights(offers)
+            cheapest = min((o["price_inr"] for o in offers if o.get("price_inr")), default=None)
+            return {"date": d, "cheapest_inr": cheapest, "count": len(offers), "top": offers[:3]}
+        except Exception as e:
+            return {"date": d, "cheapest_inr": None, "count": 0, "error": str(e)}
+
+    by_date = await asyncio.gather(*[_one(d) for d in dates])
+    valid = [r for r in by_date if r.get("cheapest_inr")]
+    if not valid:
+        return {"results": by_date, "best": None, "savings_inr": 0, "hint": "No live offers found across the date window."}
+
+    best = min(valid, key=lambda r: r["cheapest_inr"])
+    requested = next((r for r in by_date if r["date"] == req.date), None)
+    requested_price = requested["cheapest_inr"] if requested and requested.get("cheapest_inr") else best["cheapest_inr"]
+    savings = max(0, (requested_price or 0) - best["cheapest_inr"])
+    shift = (datetime.strptime(best["date"], "%Y-%m-%d") - base).days
+    hint = (
+        f"If you shift your trip by {abs(shift)} day{'s' if abs(shift) != 1 else ''}, "
+        f"you can save ₹{savings:,}."
+    ) if savings > 0 else "Your requested date is already the cheapest in this window."
+    return {"results": by_date, "best": best, "savings_inr": savings, "shift_days": shift, "hint": hint}
+
 
 
 @app.post("/travel/route")
@@ -324,18 +398,61 @@ _chat_agent = TravelAgentAI()
 
 @app.post("/ai/chat")
 async def ai_chat(req: ChatReq):
-    """Direct Gemini chat — fast, single round-trip. Avoids the multi-step
-    orchestrator that was causing the chat to hang."""
+    """Direct Gemini chat with lightweight flight-intent detection.
+    If the user asks about flights, fetch live Duffel offers and prepend
+    the real prices so the assistant grounds its answer in real data."""
     if not req.messages:
         return {"text": "Say something to start the conversation."}
     last_msg = req.messages[-1].get("content", "")
     history = req.messages[:-1]
+    context = dict(req.context or {})
+
+    # Cheap intent detection: "DEL to GOI", "Delhi to Bali", "flight ... to ..."
+    import re
+    flight_offers = []
+    flight_ctx = ""
+    if re.search(r"\b(flight|fly|ticket|airfare|cheapest)\b", last_msg, re.I):
+        m = re.search(r"\b([A-Z]{3})\s*(?:to|->|→|-)\s*([A-Z]{3})\b", last_msg)
+        city_map = {
+            "delhi": "DEL", "mumbai": "BOM", "bangalore": "BLR", "bengaluru": "BLR",
+            "goa": "GOI", "bali": "DPS", "chennai": "MAA", "kolkata": "CCU",
+            "kochi": "COK", "hyderabad": "HYD", "jaipur": "JAI", "leh": "IXL",
+            "srinagar": "SXR", "dubai": "DXB", "singapore": "SIN", "london": "LHR",
+            "bangkok": "BKK", "paris": "CDG", "new york": "JFK", "tokyo": "NRT",
+        }
+        origin = dest = None
+        if m:
+            origin, dest = m.group(1).upper(), m.group(2).upper()
+        else:
+            mc = re.search(r"from\s+([a-zA-Z ]+?)\s+to\s+([a-zA-Z ]+?)(?:\s|[\.,?!]|$)", last_msg, re.I)
+            if mc:
+                origin = city_map.get(mc.group(1).strip().lower())
+                dest = city_map.get(mc.group(2).strip().lower())
+        if origin and dest:
+            try:
+                from datetime import datetime, timedelta
+                date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+                duffel = DuffelBookingAPI()
+                flight_offers = await duffel.search_offers(origin, dest, date, 1)
+                flight_offers = rank_flights(flight_offers)[:3]
+                if flight_offers:
+                    lines = [f"- {f['airline']} {f.get('flight_number','')}: ₹{f['price_inr']:,} · {f.get('duration_min',0)}min · {f.get('stops',0)} stop(s) · rating {f.get('airline_rating','?')}/5"
+                             for f in flight_offers]
+                    flight_ctx = (
+                        f"\n\nLIVE FLIGHT DATA (use these in your answer, do not invent prices):\n"
+                        f"Route {origin}→{dest} on {date}:\n" + "\n".join(lines)
+                    )
+                    context["live_flights"] = f"{origin}->{dest}"
+            except Exception as e:
+                print(f"[ai/chat flight intent] {e}")
+
     try:
-        response = await _chat_agent.chat(last_msg, history, req.context)
+        response = await _chat_agent.chat(last_msg + flight_ctx, history, context)
     except Exception as e:
         print(f"[/ai/chat] error: {e}")
         response = f"⚠️ Backend error: {e}"
-    return {"text": response}
+    return {"text": response, "live_flights": flight_offers}
+
 
 
 @app.post("/ai/dream-enhance")
