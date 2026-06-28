@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Plane, Train, Hotel, ExternalLink, Save, User, Check, Star } from "lucide-react";
+import { Plane, Train, Hotel, ExternalLink, Save, User, Check, Star, Sparkles, Loader2, Calendar, TrendingDown } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
 import { api } from "@/lib/api";
 import { PageHero } from "@/components/PageHero";
+import { FlexPriceLine } from "@/components/charts";
+
 
 const PROFILE_KEY = "wc.travelerProfile";
 type Tab = "flights" | "trains" | "hotels";
