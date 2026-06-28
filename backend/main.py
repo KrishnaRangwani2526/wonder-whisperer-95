@@ -398,18 +398,61 @@ _chat_agent = TravelAgentAI()
 
 @app.post("/ai/chat")
 async def ai_chat(req: ChatReq):
-    """Direct Gemini chat — fast, single round-trip. Avoids the multi-step
-    orchestrator that was causing the chat to hang."""
+    """Direct Gemini chat with lightweight flight-intent detection.
+    If the user asks about flights, fetch live Duffel offers and prepend
+    the real prices so the assistant grounds its answer in real data."""
     if not req.messages:
         return {"text": "Say something to start the conversation."}
     last_msg = req.messages[-1].get("content", "")
     history = req.messages[:-1]
+    context = dict(req.context or {})
+
+    # Cheap intent detection: "DEL to GOI", "Delhi to Bali", "flight ... to ..."
+    import re
+    flight_offers = []
+    flight_ctx = ""
+    if re.search(r"\b(flight|fly|ticket|airfare|cheapest)\b", last_msg, re.I):
+        m = re.search(r"\b([A-Z]{3})\s*(?:to|->|→|-)\s*([A-Z]{3})\b", last_msg)
+        city_map = {
+            "delhi": "DEL", "mumbai": "BOM", "bangalore": "BLR", "bengaluru": "BLR",
+            "goa": "GOI", "bali": "DPS", "chennai": "MAA", "kolkata": "CCU",
+            "kochi": "COK", "hyderabad": "HYD", "jaipur": "JAI", "leh": "IXL",
+            "srinagar": "SXR", "dubai": "DXB", "singapore": "SIN", "london": "LHR",
+            "bangkok": "BKK", "paris": "CDG", "new york": "JFK", "tokyo": "NRT",
+        }
+        origin = dest = None
+        if m:
+            origin, dest = m.group(1).upper(), m.group(2).upper()
+        else:
+            mc = re.search(r"from\s+([a-zA-Z ]+?)\s+to\s+([a-zA-Z ]+?)(?:\s|[\.,?!]|$)", last_msg, re.I)
+            if mc:
+                origin = city_map.get(mc.group(1).strip().lower())
+                dest = city_map.get(mc.group(2).strip().lower())
+        if origin and dest:
+            try:
+                from datetime import datetime, timedelta
+                date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+                duffel = DuffelBookingAPI()
+                flight_offers = await duffel.search_offers(origin, dest, date, 1)
+                flight_offers = rank_flights(flight_offers)[:3]
+                if flight_offers:
+                    lines = [f"- {f['airline']} {f.get('flight_number','')}: ₹{f['price_inr']:,} · {f.get('duration_min',0)}min · {f.get('stops',0)} stop(s) · rating {f.get('airline_rating','?')}/5"
+                             for f in flight_offers]
+                    flight_ctx = (
+                        f"\n\nLIVE FLIGHT DATA (use these in your answer, do not invent prices):\n"
+                        f"Route {origin}→{dest} on {date}:\n" + "\n".join(lines)
+                    )
+                    context["live_flights"] = f"{origin}->{dest}"
+            except Exception as e:
+                print(f"[ai/chat flight intent] {e}")
+
     try:
-        response = await _chat_agent.chat(last_msg, history, req.context)
+        response = await _chat_agent.chat(last_msg + flight_ctx, history, context)
     except Exception as e:
         print(f"[/ai/chat] error: {e}")
         response = f"⚠️ Backend error: {e}"
-    return {"text": response}
+    return {"text": response, "live_flights": flight_offers}
+
 
 
 @app.post("/ai/dream-enhance")
