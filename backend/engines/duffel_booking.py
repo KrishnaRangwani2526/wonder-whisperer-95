@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DUFFEL_API_KEY = os.getenv("DUFFEL_API_KEY")
-DUFFEL_BASE = "https://api.duffel.com/2019-09-01"
+DUFFEL_BASE = "https://api.duffel.com"
 
 class DuffelBookingAPI:
     """Duffel API for flight search and booking."""
@@ -18,7 +18,8 @@ class DuffelBookingAPI:
             headers={
                 "Authorization": f"Bearer {DUFFEL_API_KEY}",
                 "Content-Type": "application/json",
-                "Duffel-Version": "v1"
+                "Accept": "application/json",
+                "Duffel-Version": "v2"
             },
             timeout=30.0
         )
