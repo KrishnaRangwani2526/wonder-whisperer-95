@@ -194,5 +194,37 @@
       "char_count": 245
     },
     "raw_excerpt": "7 day Kerala trip Munnar Alleppey Kochi Dec, 2 ppl 80000 budget. Day1 fly Kochi explore Fort area. Day2 Munnar tea museum. Day3 Eravikulam national park. Day4 Alleppey houseboat. Day5 backwaters cruise. Day6 return Kochi shopping. Day7 fly home."
+  },
+  {
+    "id": "45b583a6",
+    "ts": 1782658483,
+    "source": "analyze",
+    "summary": {
+      "destinations": [
+        {
+          "id": "kerala-backwaters",
+          "name": "Alleppey",
+          "state": "Kerala"
+        },
+        {
+          "id": "munnar",
+          "name": "Munnar",
+          "state": "Kerala"
+        }
+      ],
+      "interests": [],
+      "seasons": [],
+      "duration_days": 7,
+      "travelers": null,
+      "budget_inr": null,
+      "suggestions": [
+        "Add a target month/season — peak vs off-season changes cost and crowds materially.",
+        "You have buffer time at Munnar — pair it with a nearby spot.",
+        "Set a budget ceiling so we can rank flight, train and hotel combos for you."
+      ],
+      "warnings": [],
+      "char_count": 188
+    },
+    "raw_excerpt": "Brand new test: 7 day Kerala trip Munnar Alleppey Kochi Dec, 2 ppl 80000. Day1 Kochi. Day2 Munnar tea. Day3 Eravikulam. Day4 Alleppey houseboat. Day5 backwaters. Day6 Kochi. Day7 fly home."
   }
 ]
