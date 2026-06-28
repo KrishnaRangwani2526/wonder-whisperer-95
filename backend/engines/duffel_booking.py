@@ -72,51 +72,89 @@ class DuffelBookingAPI:
     def _format_offers(self, offers: List[Dict]) -> List[Dict[str, Any]]:
         """Format Duffel offers into standard format."""
         formatted = []
-        
-        for offer in offers[:10]:  # Limit to 10 results
+        # Sort by price ascending
+        try:
+            offers = sorted(offers, key=lambda o: float(o.get("total_amount", "0") or 0))
+        except Exception:
+            pass
+
+        for offer in offers[:10]:
             try:
-                slices = offer.get("slices", [])
+                slices = offer.get("slices", []) or []
                 if not slices:
                     continue
-                
                 first_slice = slices[0]
-                segments = first_slice.get("segments", [])
+                segments = first_slice.get("segments", []) or []
                 if not segments:
                     continue
-                
                 first_segment = segments[0]
                 last_segment = segments[-1]
-                
-                # Calculate total duration
-                total_duration = sum(
-                    seg.get("duration", {}).get("seconds", 0) 
-                    for seg in segments
-                ) // 60  # Convert to minutes
-                
-                cabin_class = first_slice.get("cabin_class", "economy")
+
+                # duration in Duffel is ISO8601 string (e.g. "PT2H45M") at slice level
+                total_duration = _iso_to_minutes(first_slice.get("duration"))
+
+                cabin_class = first_slice.get("cabin_class") or "economy"
+                total_amount = offer.get("total_amount") or "0"
+                total_currency = offer.get("total_currency") or "USD"
+                # rough FX to INR for display when API returns USD
+                price_inr = _to_inr(total_amount, total_currency)
+
+                carrier = first_segment.get("operating_carrier") or first_segment.get("marketing_carrier") or {}
+                origin = first_segment.get("origin") or {}
+                destination = last_segment.get("destination") or {}
+
                 formatted.append({
+                    "type": "flight",
                     "id": f"duffel_{offer.get('id', 'unknown')}",
-                    "airline": first_segment.get("operating_carrier", {}).get("name", "Unknown"),
-                    "flight_number": first_segment.get("operating_carrier_flight_number", ""),
-                    "from": first_segment.get("origin", {}).get("iata_code", ""),
-                    "to": last_segment.get("destination", {}).get("iata_code", ""),
+                    "carrier": carrier.get("name", "Unknown"),
+                    "code": carrier.get("iata_code", ""),
+                    "airline": carrier.get("name", "Unknown"),
+                    "flight_number": first_segment.get("operating_carrier_flight_number")
+                                     or first_segment.get("marketing_carrier_flight_number", ""),
+                    "from": origin.get("iata_code", ""),
+                    "to": destination.get("iata_code", ""),
                     "depart": first_segment.get("departing_at", ""),
                     "arrive": last_segment.get("arriving_at", ""),
                     "duration_min": total_duration,
-                    "stops": len(segments) - 1,
-                    "price_inr": int(offer.get("total_amount", "0").replace(".", "")),
+                    "stops": max(0, len(segments) - 1),
+                    "price_inr": price_inr,
+                    "price_raw": f"{total_amount} {total_currency}",
                     "class": cabin_class_from_duffel(cabin_class),
-                    "baggage": "15 kg",
-                    "refundable": offer.get("refundable", False),
-                    "external_url": f"https://www.duffel.com/offer/{offer.get('id')}",
+                    "refundable": offer.get("conditions", {}).get("refund_before_departure", {}).get("allowed", False)
+                                  if isinstance(offer.get("conditions"), dict) else False,
+                    "deep_link": "https://www.skyscanner.co.in/",
+                    "official_link": f"https://www.google.com/travel/flights?q=Flights%20from%20{origin.get('iata_code','')}%20to%20{destination.get('iata_code','')}",
                     "source": "duffel",
-                    "offer_id": offer.get("id")
+                    "offer_id": offer.get("id"),
                 })
             except Exception as e:
                 print(f"Error formatting offer: {e}")
                 continue
-        
+
         return formatted
+
+
+def _iso_to_minutes(s):
+    """Parse ISO8601 duration like 'PT2H45M' into minutes."""
+    if not s or not isinstance(s, str):
+        return 0
+    import re
+    m = re.match(r"PT(?:(\d+)H)?(?:(\d+)M)?", s)
+    if not m:
+        return 0
+    h = int(m.group(1) or 0)
+    mi = int(m.group(2) or 0)
+    return h * 60 + mi
+
+
+def _to_inr(amount, currency):
+    try:
+        v = float(amount)
+    except Exception:
+        return 0
+    rates = {"INR": 1.0, "USD": 84.0, "EUR": 90.0, "GBP": 105.0, "AED": 23.0}
+    return int(round(v * rates.get((currency or "USD").upper(), 84.0)))
+
     
     async def create_booking(self, offer_id: str, passengers: List[Dict]) -> Optional[Dict[str, Any]]:
         """Create a booking using Duffel API."""
