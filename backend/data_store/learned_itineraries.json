@@ -1,0 +1,52 @@
+[
+  {
+    "id": "616dd277",
+    "ts": 1782656507,
+    "source": "dream",
+    "query": {
+      "interests": [
+        "mountains",
+        "spiritual"
+      ],
+      "seasons": null,
+      "duration_days": 6,
+      "travelers": 2,
+      "style": "mid",
+      "max_budget_per_day_inr": null,
+      "avoid_crowds": false
+    },
+    "top_picks": [
+      "spiti",
+      "rishikesh",
+      "hampi"
+    ]
+  },
+  {
+    "id": "7bf12427",
+    "ts": 1782656507,
+    "source": "plan",
+    "destination_id": "leh",
+    "days": 4
+  },
+  {
+    "id": "4985a3ac",
+    "ts": 1782656507,
+    "source": "dream",
+    "query": {
+      "interests": [
+        "beach"
+      ],
+      "seasons": null,
+      "duration_days": 4,
+      "travelers": 2,
+      "style": "mid",
+      "max_budget_per_day_inr": null,
+      "avoid_crowds": false
+    },
+    "top_picks": [
+      "rishikesh",
+      "goa",
+      "varanasi"
+    ]
+  }
+]
