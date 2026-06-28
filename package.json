@@ -3,8 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "bash scripts/dev.sh",
-    "build": "npm --prefix frontend run build",
-    "build:dev": "npm --prefix frontend run build:dev",
+    "build": "npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build",
+    "build:dev": "npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build:dev",
     "preview": "npm --prefix frontend run preview"
   }
 }
