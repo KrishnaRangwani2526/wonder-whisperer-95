@@ -226,10 +226,12 @@ export const api = {
   dream: (body: any) => call<any>("/dream", { method: "POST", body: JSON.stringify(body) }, () => localDream(body)),
   cost: (body: any) => call<any>("/cost", { method: "POST", body: JSON.stringify(body) }, () => estimateCost(body)),
   rank: (body: any) => call<any>("/rank", { method: "POST", body: JSON.stringify(body) }, () => compareAndRank(body.items ?? [], body.weights)),
-  analyze: (body: { text?: string; url?: string }) =>
+  analyze: (body: { text?: string; url?: string; pdf_base64?: string }) =>
     call<any>("/analyze", { method: "POST", body: JSON.stringify(body) }, () =>
       analyzeText({ text: body.text || body.url || "", source_label: body.url ? "url" : "text" }),
     ),
+  flexSearch: (body: { origin: string; destination: string; date: string; flex_days?: number; travelers?: number }) =>
+    call<any>("/book/flex-search", { method: "POST", body: JSON.stringify(body) }, () => ({ results: [], best: null, savings_inr: 0, hint: "Live flex search needs the backend." })),
   plan: (body: any) => call<any>("/plan", { method: "POST", body: JSON.stringify(body) }, () => localPlan(body)),
   optimize: (body: any) => call<any>("/optimize", { method: "POST", body: JSON.stringify(body) }, () => localPlan(body)),
   sightsee: (id: string) => call<any>(`/sightsee/${id}`, undefined, () => DESTINATIONS.find((d) => d.id === id) ?? null),
