@@ -207,24 +207,45 @@ def do_rank(req: RankReq):
 
 @app.post("/analyze")
 async def analyze(req: AnalyzeReq):
-    text = req.text
-    
+    """Itinerary analyzer — accepts text, URL, or base64 PDF.
+    Returns structured JSON: scores, pros/cons, pace warnings, cost breakdown."""
+    text = (req.text or "").strip()
+
     if req.url:
         scraped = await scrape_url(req.url)
         if scraped:
             text = scraped
         else:
             return {"error": "Could not scrape the provided URL."}
-            
-    # Now analyze the text (either provided or scraped)
-    results = analyze_text(text)
-    
-    # Enrich with AI if possible
-    agent = TravelAgentAI()
-    summary = await agent.chat(f"Summarize this travel itinerary and give it a 'Vibe' score out of 10. Text: {text[:2000]}")
-    results["ai_summary"] = summary
-    
-    return results
+
+    if req.pdf_base64:
+        try:
+            import base64, tempfile
+            from ai_agent.scraper import extract_pdf_text
+            pdf_bytes = base64.b64decode(req.pdf_base64.split(",")[-1])
+            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
+                f.write(pdf_bytes)
+                pdf_path = f.name
+            extracted = extract_pdf_text(pdf_path)
+            if extracted:
+                text = extracted
+        except Exception as e:
+            return {"error": f"PDF parsing failed: {e}"}
+
+    if not text:
+        return {"error": "Provide text, a URL, or a PDF."}
+
+    # Run the new Gemini structured analyzer + legacy heuristics in parallel.
+    structured_task = asyncio.create_task(analyze_itinerary(text))
+    legacy = analyze_text(text)
+    structured = await structured_task
+
+    return {
+        **structured,
+        "legacy": legacy,
+        "input_chars": len(text),
+    }
+
 
 
 @app.post("/plan")
