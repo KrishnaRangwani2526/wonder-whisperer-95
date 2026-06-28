@@ -48,30 +48,22 @@ class DuffelBookingAPI:
             # Create passengers
             passengers = [{"type": "adult"} for _ in range(travelers)]
             
-            # Search for offers
+            # Search for offers (return_offers=true returns offers inline)
             response = await self.client.post(
-                "/air/offer_requests",
+                "/air/offer_requests?return_offers=true",
                 json={
-                    "slices": slices,
-                    "passengers": passengers,
-                    "max_connections": 2
+                    "data": {
+                        "slices": slices,
+                        "passengers": passengers,
+                        "cabin_class": cabin_class,
+                    }
                 }
             )
             response.raise_for_status()
             data = response.json()
-            
-            offer_request_id = data.get("id")
-            if not offer_request_id:
-                return []
-            
-            # Get offers
-            offers_response = await self.client.get(
-                f"/air/offer_requests/{offer_request_id}/offers"
-            )
-            offers_response.raise_for_status()
-            offers_data = offers_response.json()
-            
-            return self._format_offers(offers_data.get("data", []))
+
+            offers = (data.get("data") or {}).get("offers", [])
+            return self._format_offers(offers)
             
         except Exception as e:
             print(f"Duffel API error: {e}")
