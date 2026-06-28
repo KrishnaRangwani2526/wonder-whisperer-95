@@ -273,9 +273,10 @@ function Output({ r }: { r: any }) {
         )}
 
         {(r.destinations?.length ?? 0) > 0 && (
-          <Link to="/plan" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background hover:opacity-90">
+          <Link to="/plan" search={{} as any} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background hover:opacity-90">
             Build a better plan <ArrowRight className="h-4 w-4" />
           </Link>
+
         )}
       </aside>
     </div>
