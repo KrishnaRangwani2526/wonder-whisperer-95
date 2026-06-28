@@ -28,6 +28,8 @@ from engines.route import optimize_route, nearby_pings
 from engines.sightsee import gallery_for, all_destination_cards
 from engines.flight_apis import FlightDataAPI
 from engines.duffel_booking import DuffelBookingAPI
+from engines.airline_ratings import rank_flights
+from engines.analyzer import analyze_itinerary
 
 # Imported from the new dedicated AI Agent folder
 from ai_agent.analyze import analyze_text
