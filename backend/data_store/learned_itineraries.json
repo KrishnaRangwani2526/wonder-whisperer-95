@@ -48,5 +48,42 @@
       "goa",
       "varanasi"
     ]
+  },
+  {
+    "id": "dc03930b",
+    "ts": 1782658228,
+    "source": "analyze",
+    "summary": {
+      "destinations": [
+        {
+          "id": "manali",
+          "name": "Manali",
+          "state": "Himachal Pradesh"
+        },
+        {
+          "id": "spiti",
+          "name": "Spiti Valley",
+          "state": "Himachal Pradesh"
+        }
+      ],
+      "interests": [
+        "spiritual"
+      ],
+      "seasons": [
+        "summer"
+      ],
+      "duration_days": 5,
+      "travelers": 2,
+      "budget_inr": null,
+      "suggestions": [
+        "Set a budget ceiling so we can rank flight, train and hotel combos for you.",
+        "For Manali, your interest in spiritual is weak — consider a side trip."
+      ],
+      "warnings": [
+        "Spiti Valley typically needs 6-10 days — your 5-day plan feels rushed."
+      ],
+      "char_count": 194
+    },
+    "raw_excerpt": "5 day Manali and Spiti trip in June for 2 people, budget 60000. Day 1 Manali sightseeing. Day 2 drive to Kaza with 4 stops. Day 3 Key monastery, Kibber, Langza, Hikkim. Day 4 rest. Day 5 return."
   }
 ]
