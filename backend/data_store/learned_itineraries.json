@@ -290,5 +290,33 @@
       "char_count": 73
     },
     "raw_excerpt": "Fresh test ZZ7: 7 day Kerala Munnar Alleppey Kochi Dec, 2 ppl 80k budget."
+  },
+  {
+    "id": "26e1bb7e",
+    "ts": 1782658752,
+    "source": "analyze",
+    "summary": {
+      "destinations": [
+        {
+          "id": "goa",
+          "name": "Goa",
+          "state": "Goa"
+        }
+      ],
+      "interests": [
+        "beach"
+      ],
+      "seasons": [],
+      "duration_days": 5,
+      "travelers": null,
+      "budget_inr": null,
+      "suggestions": [
+        "Add a target month/season — peak vs off-season changes cost and crowds materially.",
+        "Set a budget ceiling so we can rank flight, train and hotel combos for you."
+      ],
+      "warnings": [],
+      "char_count": 101
+    },
+    "raw_excerpt": "Smoke ZZ-final: 5 day Goa Nov, 2 ppl 40k. D1 fly. D2 north beaches. D3 old goa. D4 dudhsagar. D5 fly."
   }
 ]
