@@ -212,12 +212,15 @@ function BookPage() {
         </div>
       </section>
 
+      <FlexSearchPanel />
+
       <section className="mx-auto max-w-7xl px-4 pb-12">
         <div className="rounded-2xl border border-dashed border-border bg-secondary/40 p-5 text-sm text-muted-foreground">
-          <b className="text-foreground">How ranking works:</b> options are sorted by total price for your travelers/nights.
-          "One-tap book" pre-fills the official site URL — you finish payment there. We never store payment info.
+          <b className="text-foreground">Ranking formula:</b> 50% cheapest fare · 20% shortest duration · 20% fewest stops · 10% airline rating.
+          One-tap book pre-fills the official site — you finish payment there. We never store payment info.
         </div>
       </section>
+
     </div>
   );
 }
