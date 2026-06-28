@@ -258,5 +258,37 @@
       "char_count": 174
     },
     "raw_excerpt": "Brand new test X9: 7 day Kerala trip Munnar Alleppey Kochi Dec, 2 ppl 80000. Day1 Kochi. Day2 Munnar. Day3 Eravikulam. Day4 houseboat. Day5 backwaters. Day6 Kochi. Day7 home."
+  },
+  {
+    "id": "a412bc07",
+    "ts": 1782658601,
+    "source": "analyze",
+    "summary": {
+      "destinations": [
+        {
+          "id": "kerala-backwaters",
+          "name": "Alleppey",
+          "state": "Kerala"
+        },
+        {
+          "id": "munnar",
+          "name": "Munnar",
+          "state": "Kerala"
+        }
+      ],
+      "interests": [],
+      "seasons": [],
+      "duration_days": 7,
+      "travelers": null,
+      "budget_inr": null,
+      "suggestions": [
+        "Add a target month/season — peak vs off-season changes cost and crowds materially.",
+        "You have buffer time at Munnar — pair it with a nearby spot.",
+        "Set a budget ceiling so we can rank flight, train and hotel combos for you."
+      ],
+      "warnings": [],
+      "char_count": 73
+    },
+    "raw_excerpt": "Fresh test ZZ7: 7 day Kerala Munnar Alleppey Kochi Dec, 2 ppl 80k budget."
   }
 ]
