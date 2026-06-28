@@ -122,5 +122,41 @@
       "char_count": 143
     },
     "raw_excerpt": "5 day Manali Spiti trip June, 2 ppl, 60000. Day 1 Manali. Day 2 drive Kaza. Day 3 Key monastery Kibber Langza Hikkim. Day 4 rest. Day 5 return."
+  },
+  {
+    "id": "3d3a0505",
+    "ts": 1782658369,
+    "source": "analyze",
+    "summary": {
+      "destinations": [
+        {
+          "id": "kerala-backwaters",
+          "name": "Alleppey",
+          "state": "Kerala"
+        },
+        {
+          "id": "munnar",
+          "name": "Munnar",
+          "state": "Kerala"
+        }
+      ],
+      "interests": [
+        "heritage"
+      ],
+      "seasons": [],
+      "duration_days": 7,
+      "travelers": null,
+      "budget_inr": null,
+      "suggestions": [
+        "Add a target month/season — peak vs off-season changes cost and crowds materially.",
+        "You have buffer time at Munnar — pair it with a nearby spot.",
+        "Set a budget ceiling so we can rank flight, train and hotel combos for you.",
+        "For Alleppey, your interest in heritage is weak — consider a side trip.",
+        "For Munnar, your interest in heritage is weak — consider a side trip."
+      ],
+      "warnings": [],
+      "char_count": 181
+    },
+    "raw_excerpt": "7 day Kerala Munnar Alleppey Kochi trip Dec, 2 ppl 80000. Day1 fly Kochi. Day2 Munnar tea. Day3 Eravikulam. Day4 Alleppey houseboat. Day5 backwaters. Day6 Kochi fort. Day7 fly back."
   }
 ]
