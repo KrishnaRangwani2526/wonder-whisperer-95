@@ -180,19 +180,56 @@ def _safe_parse(raw: str) -> Optional[Dict[str, Any]]:
 
 
 def _normalize(data: Dict[str, Any], text: str) -> Dict[str, Any]:
+    # cost_breakdown alt keys → canonical
     cb = data.get("cost_breakdown") or {}
-    parts = [cb.get(k, 0) or 0 for k in ("flights_inr", "hotels_inr", "activities_inr", "food_inr", "transport_inr")]
-    cb["total_inr"] = sum(parts)
+    alt = {"accommodation_inr": "hotels_inr", "hotel_inr": "hotels_inr",
+           "flight_inr": "flights_inr", "miscellaneous_inr": "activities_inr",
+           "activities_entry_fees_inr": "activities_inr"}
+    for k, v in list(cb.items()):
+        if k in alt:
+            cb[alt[k]] = (cb.get(alt[k]) or 0) + (v or 0)
+    for k in ("flights_inr", "hotels_inr", "activities_inr", "food_inr", "transport_inr"):
+        cb.setdefault(k, 0)
+    cb["total_inr"] = sum(cb.get(k, 0) or 0 for k in
+                          ("flights_inr", "hotels_inr", "activities_inr", "food_inr", "transport_inr"))
     data["cost_breakdown"] = cb
-    data.setdefault("pros", [])
-    data.setdefault("cons", [])
-    data.setdefault("pace_warnings", [])
-    data.setdefault("optimization_tips", [])
-    data.setdefault("cheaper_alternatives", [])
-    data.setdefault("destinations", [])
-    data.setdefault("days", [])
+
+    # experience_score may come back as a scalar; coerce to object
+    es = data.get("experience_score")
+    if not isinstance(es, dict):
+        v = int(es) if isinstance(es, (int, float)) else 7
+        data["experience_score"] = {
+            "budget_efficiency": v, "comfort": v, "exploration": v, "value_for_money": v,
+        }
+    else:
+        for k in ("budget_efficiency", "comfort", "exploration", "value_for_money"):
+            try:
+                es[k] = int(es.get(k, 7))
+            except Exception:
+                es[k] = 7
+
+    # cheaper_alternatives sometimes returns list[dict]; flatten to strings
+    ca = data.get("cheaper_alternatives") or []
+    if ca and isinstance(ca[0], dict):
+        flat = []
+        for item in ca:
+            parts = [str(item.get("item") or item.get("category") or "Swap")]
+            if item.get("swap"): parts.append(str(item["swap"]))
+            if item.get("savings_inr"): parts.append(f"saves ₹{item['savings_inr']}")
+            flat.append(" — ".join(parts))
+        data["cheaper_alternatives"] = flat
+
+    # pace_warnings as string → wrap
+    pw = data.get("pace_warnings")
+    if isinstance(pw, str):
+        data["pace_warnings"] = [pw]
+
+    for k in ("pros", "cons", "pace_warnings", "optimization_tips", "cheaper_alternatives",
+              "destinations", "days"):
+        data.setdefault(k, [])
     data["source"] = "gemini"
     return data
+
 
 
 def _fallback(text: str, note: Optional[str] = None) -> Dict[str, Any]:
