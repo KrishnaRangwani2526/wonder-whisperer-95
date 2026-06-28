@@ -80,6 +80,8 @@ class RankReq(BaseModel):
 class AnalyzeReq(BaseModel):
     text: str = ""
     url: Optional[str] = None
+    pdf_base64: Optional[str] = None  # raw base64 PDF body, no data: prefix needed
+    mode: Optional[str] = None  # "text" | "url" | "pdf" — optional hint
 
 
 class PlanReq(BaseModel):
