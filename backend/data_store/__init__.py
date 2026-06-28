@@ -1,11 +1,12 @@
 """Local file-backed learning store. No DB, no Supabase, no cloud."""
 import json, os, time, uuid
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 
 BASE = Path(__file__).resolve().parent
 BASE.mkdir(exist_ok=True)
-_LOCK = Lock()
+# RLock so append() can call save() without self-deadlocking.
+_LOCK = RLock()
 
 
 def _path(name: str) -> Path:
