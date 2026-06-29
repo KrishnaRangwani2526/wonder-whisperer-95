@@ -338,6 +338,7 @@ async def book_search(req: BookReq):
         return {"error": "Destination not found"}
         
     airport_iata = dest.get("nearest_airport_iata")
+    origin_iata = normalize_iata(req.origin, "DEL")
     # Using a future date for flight search (e.g., 30 days from now) as simple logic
     from datetime import datetime, timedelta
     future_date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
@@ -350,7 +351,7 @@ async def book_search(req: BookReq):
     try:
         # Try Duffel first
         real_flights = await duffel_api.search_offers(
-            origin=req.origin or "DEL",
+            origin=origin_iata,
             destination=airport_iata or "DEL",
             date=future_date,
             travelers=req.travelers
@@ -359,7 +360,7 @@ async def book_search(req: BookReq):
         # If no Duffel, try AirLabs/AviationStack
         if not real_flights:
             real_flights = await flight_api.search_flights(
-                origin=req.origin or "DEL",
+                origin=origin_iata,
                 destination=airport_iata or "DEL",
                 date=future_date,
                 travelers=req.travelers
@@ -466,23 +467,8 @@ async def ai_chat(req: ChatReq):
     import re
     flight_offers = []
     flight_ctx = ""
-    if re.search(r"\b(flight|fly|ticket|airfare|cheapest)\b", last_msg, re.I):
-        m = re.search(r"\b([A-Z]{3})\s*(?:to|->|→|-)\s*([A-Z]{3})\b", last_msg)
-        city_map = {
-            "delhi": "DEL", "mumbai": "BOM", "bangalore": "BLR", "bengaluru": "BLR",
-            "goa": "GOI", "bali": "DPS", "chennai": "MAA", "kolkata": "CCU",
-            "kochi": "COK", "hyderabad": "HYD", "jaipur": "JAI", "leh": "IXL",
-            "srinagar": "SXR", "dubai": "DXB", "singapore": "SIN", "london": "LHR",
-            "bangkok": "BKK", "paris": "CDG", "new york": "JFK", "tokyo": "NRT",
-        }
-        origin = dest = None
-        if m:
-            origin, dest = m.group(1).upper(), m.group(2).upper()
-        else:
-            mc = re.search(r"from\s+([a-zA-Z ]+?)\s+to\s+([a-zA-Z ]+?)(?:\s|[\.,?!]|$)", last_msg, re.I)
-            if mc:
-                origin = city_map.get(mc.group(1).strip().lower())
-                dest = city_map.get(mc.group(2).strip().lower())
+    if re.search(r"\b(flight|flights|fly|ticket|airfare|fare|cheapest|offer)\b", last_msg, re.I):
+        origin, dest = extract_flight_route(last_msg)
         if origin and dest:
             try:
                 from datetime import datetime, timedelta
