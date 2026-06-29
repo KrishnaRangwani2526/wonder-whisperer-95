@@ -125,6 +125,61 @@ class FeedbackReq(BaseModel):
     note: Optional[str] = ""
 
 
+CITY_TO_IATA = {
+    "delhi": "DEL", "new delhi": "DEL", "mumbai": "BOM", "bombay": "BOM",
+    "bangalore": "BLR", "bengaluru": "BLR", "goa": "GOI", "chennai": "MAA",
+    "kolkata": "CCU", "calcutta": "CCU", "kochi": "COK", "cochin": "COK",
+    "hyderabad": "HYD", "jaipur": "JAI", "udaipur": "UDR", "chandigarh": "IXC",
+    "amritsar": "ATQ", "ludhiana": "LUH", "leh": "IXL", "srinagar": "SXR",
+    "pune": "PNQ", "ahmedabad": "AMD", "lucknow": "LKO", "patna": "PAT",
+    "varanasi": "VNS", "bhubaneswar": "BBI", "indore": "IDR", "bhopal": "BHO",
+    "nagpur": "NAG", "dehradun": "DED", "bali": "DPS", "dubai": "DXB",
+    "singapore": "SIN", "london": "LHR", "bangkok": "BKK", "paris": "CDG",
+    "tokyo": "NRT", "new york": "JFK",
+}
+
+
+def normalize_iata(value: Optional[str], default: str = "DEL") -> str:
+    """Accept either an IATA code or a common city name."""
+    import re
+    text = (value or "").strip()
+    if re.fullmatch(r"[A-Za-z]{3}", text):
+        return text.upper()
+    return CITY_TO_IATA.get(text.lower(), default)
+
+
+def extract_flight_route(text: str):
+    """Extract route from phrases like 'flight from Delhi to Chandigarh' or 'UDR to DEL'."""
+    import re
+    iata = re.search(r"\b([A-Z]{3})\s*(?:to|->|→|-)\s*([A-Z]{3})\b", text, re.I)
+    if iata:
+        return iata.group(1).upper(), iata.group(2).upper()
+
+    clean = re.sub(r"[^a-zA-Z\s>-]", " ", text.lower())
+    clean = re.sub(r"\s+", " ", clean).strip()
+    patterns = [
+        r"\bfrom\s+([a-z ]{2,35}?)\s+(?:to|->)\s+([a-z ]{2,35}?)(?:\s|$)",
+        r"\b([a-z ]{2,35}?)\s+(?:to|->)\s+([a-z ]{2,35}?)(?:\s|$)",
+    ]
+    cities = sorted(CITY_TO_IATA, key=len, reverse=True)
+
+    def pick(fragment: str):
+        words = re.sub(r"\s+", " ", fragment.lower()).strip()
+        for city in cities:
+            if re.search(rf"(^|\s){re.escape(city)}(\s|$)", words):
+                return city
+        return None
+
+    for pat in patterns:
+        m = re.search(pat, clean, re.I)
+        if not m:
+            continue
+        origin_city, dest_city = pick(m.group(1)), pick(m.group(2))
+        if origin_city and dest_city:
+            return CITY_TO_IATA[origin_city], CITY_TO_IATA[dest_city]
+    return None, None
+
+
 # -------- routes ---------------------------------------------------------
 @app.get("/health")
 def health():
