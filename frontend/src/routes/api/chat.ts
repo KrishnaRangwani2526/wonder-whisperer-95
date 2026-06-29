@@ -70,13 +70,29 @@ function extractRoute(text: string) {
   const iata = text.match(/\b([A-Z]{3})\s*(?:to|->|→|-)\s*([A-Z]{3})\b/i);
   if (iata) return { origin: iata[1].toUpperCase(), destination: iata[2].toUpperCase() };
 
-  const fromTo = text.match(/(?:from\s+)?([a-zA-Z ]{2,35}?)\s+(?:to|->|→)\s+([a-zA-Z ]{2,35}?)(?:\s|[,.?!]|$)/i);
-  if (!fromTo) return null;
-  const originName = fromTo[1].trim().toLowerCase();
-  const destinationName = fromTo[2].trim().toLowerCase();
+  const clean = text.toLowerCase().replace(/[^a-z\s>-]/g, " ").replace(/\s+/g, " ").trim();
+  const fromTo = clean.match(/\bfrom\s+([a-z ]{2,35}?)\s+(?:to|->)\s+([a-z ]{2,35}?)(?:\s|$)/i);
+  if (fromTo) {
+    const originName = pickKnownCity(fromTo[1]);
+    const destinationName = pickKnownCity(fromTo[2]);
+    const origin = originName ? CITY_TO_IATA[originName] : undefined;
+    const destination = destinationName ? CITY_TO_IATA[destinationName] : undefined;
+    return origin && destination ? { origin, destination } : null;
+  }
+
+  const simpleTo = clean.match(/\b([a-z ]{2,35}?)\s+(?:to|->)\s+([a-z ]{2,35}?)(?:\s|$)/i);
+  if (!simpleTo) return null;
+  const originName = pickKnownCity(simpleTo[1]);
+  const destinationName = pickKnownCity(simpleTo[2]);
   const origin = CITY_TO_IATA[originName];
   const destination = CITY_TO_IATA[destinationName];
   return origin && destination ? { origin, destination } : null;
+}
+
+function pickKnownCity(fragment: string) {
+  const words = fragment.toLowerCase().replace(/\s+/g, " ").trim();
+  const cities = Object.keys(CITY_TO_IATA).sort((a, b) => b.length - a.length);
+  return cities.find((city) => new RegExp(`(^|\\s)${city.replace(/ /g, "\\\\s+")}(\\s|$)`, "i").test(words));
 }
 
 function extractDate(text: string) {
