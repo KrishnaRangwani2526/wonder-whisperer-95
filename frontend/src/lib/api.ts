@@ -3,9 +3,8 @@
  * Run the engine separately:
  *   cd backend && uvicorn main:app --reload --port 8000
  *
- * No Supabase, no cloud. In the hosted preview, localhost:8000 is not reachable,
- * so this file returns the same deterministic TypeScript engine results instead
- * of leaving the UI stuck on loading.
+ * No Supabase, no cloud. Local/dev mode always tries the Python backend first
+ * so Dream/Plan/Book/Analyze use live Gemini + travel APIs instead of mock data.
  */
 import { DESTINATIONS } from "@/data/destinations";
 import { analyzeText } from "@/lib/engines/analyze";
@@ -32,7 +31,7 @@ const defaultApiBase =
     : "http://localhost:8000";
 
 export const API_BASE = configuredApiBase || defaultApiBase;
-export const SHOULD_TRY_BACKEND = Boolean(configuredApiBase) || runningStandaloneFrontend || (!isHostedPreview && !isSandboxPreview);
+export const SHOULD_TRY_BACKEND = Boolean(configuredApiBase) || isLocalHost || runningStandaloneFrontend || (!isHostedPreview && !isSandboxPreview);
 
 const REQUEST_TIMEOUT_MS = 8_000;
 
