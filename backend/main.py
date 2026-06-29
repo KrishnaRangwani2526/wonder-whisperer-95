@@ -125,6 +125,61 @@ class FeedbackReq(BaseModel):
     note: Optional[str] = ""
 
 
+CITY_TO_IATA = {
+    "delhi": "DEL", "new delhi": "DEL", "mumbai": "BOM", "bombay": "BOM",
+    "bangalore": "BLR", "bengaluru": "BLR", "goa": "GOI", "chennai": "MAA",
+    "kolkata": "CCU", "calcutta": "CCU", "kochi": "COK", "cochin": "COK",
+    "hyderabad": "HYD", "jaipur": "JAI", "udaipur": "UDR", "chandigarh": "IXC",
+    "amritsar": "ATQ", "ludhiana": "LUH", "leh": "IXL", "srinagar": "SXR",
+    "pune": "PNQ", "ahmedabad": "AMD", "lucknow": "LKO", "patna": "PAT",
+    "varanasi": "VNS", "bhubaneswar": "BBI", "indore": "IDR", "bhopal": "BHO",
+    "nagpur": "NAG", "dehradun": "DED", "bali": "DPS", "dubai": "DXB",
+    "singapore": "SIN", "london": "LHR", "bangkok": "BKK", "paris": "CDG",
+    "tokyo": "NRT", "new york": "JFK",
+}
+
+
+def normalize_iata(value: Optional[str], default: str = "DEL") -> str:
+    """Accept either an IATA code or a common city name."""
+    import re
+    text = (value or "").strip()
+    if re.fullmatch(r"[A-Za-z]{3}", text):
+        return text.upper()
+    return CITY_TO_IATA.get(text.lower(), default)
+
+
+def extract_flight_route(text: str):
+    """Extract route from phrases like 'flight from Delhi to Chandigarh' or 'UDR to DEL'."""
+    import re
+    iata = re.search(r"\b([A-Z]{3})\s*(?:to|->|→|-)\s*([A-Z]{3})\b", text, re.I)
+    if iata:
+        return iata.group(1).upper(), iata.group(2).upper()
+
+    clean = re.sub(r"[^a-zA-Z\s>-]", " ", text.lower())
+    clean = re.sub(r"\s+", " ", clean).strip()
+    patterns = [
+        r"\bfrom\s+([a-z ]{2,35}?)\s+(?:to|->)\s+([a-z ]{2,35}?)(?:\s|$)",
+        r"\b([a-z ]{2,35}?)\s+(?:to|->)\s+([a-z ]{2,35}?)(?:\s|$)",
+    ]
+    cities = sorted(CITY_TO_IATA, key=len, reverse=True)
+
+    def pick(fragment: str):
+        words = re.sub(r"\s+", " ", fragment.lower()).strip()
+        for city in cities:
+            if re.search(rf"(^|\s){re.escape(city)}(\s|$)", words):
+                return city
+        return None
+
+    for pat in patterns:
+        m = re.search(pat, clean, re.I)
+        if not m:
+            continue
+        origin_city, dest_city = pick(m.group(1)), pick(m.group(2))
+        if origin_city and dest_city:
+            return CITY_TO_IATA[origin_city], CITY_TO_IATA[dest_city]
+    return None, None
+
+
 # -------- routes ---------------------------------------------------------
 @app.get("/health")
 def health():
@@ -283,6 +338,7 @@ async def book_search(req: BookReq):
         return {"error": "Destination not found"}
         
     airport_iata = dest.get("nearest_airport_iata")
+    origin_iata = normalize_iata(req.origin, "DEL")
     # Using a future date for flight search (e.g., 30 days from now) as simple logic
     from datetime import datetime, timedelta
     future_date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
@@ -295,7 +351,7 @@ async def book_search(req: BookReq):
     try:
         # Try Duffel first
         real_flights = await duffel_api.search_offers(
-            origin=req.origin or "DEL",
+            origin=origin_iata,
             destination=airport_iata or "DEL",
             date=future_date,
             travelers=req.travelers
@@ -304,7 +360,7 @@ async def book_search(req: BookReq):
         # If no Duffel, try AirLabs/AviationStack
         if not real_flights:
             real_flights = await flight_api.search_flights(
-                origin=req.origin or "DEL",
+                origin=origin_iata,
                 destination=airport_iata or "DEL",
                 date=future_date,
                 travelers=req.travelers
@@ -411,23 +467,8 @@ async def ai_chat(req: ChatReq):
     import re
     flight_offers = []
     flight_ctx = ""
-    if re.search(r"\b(flight|fly|ticket|airfare|cheapest)\b", last_msg, re.I):
-        m = re.search(r"\b([A-Z]{3})\s*(?:to|->|→|-)\s*([A-Z]{3})\b", last_msg)
-        city_map = {
-            "delhi": "DEL", "mumbai": "BOM", "bangalore": "BLR", "bengaluru": "BLR",
-            "goa": "GOI", "bali": "DPS", "chennai": "MAA", "kolkata": "CCU",
-            "kochi": "COK", "hyderabad": "HYD", "jaipur": "JAI", "leh": "IXL",
-            "srinagar": "SXR", "dubai": "DXB", "singapore": "SIN", "london": "LHR",
-            "bangkok": "BKK", "paris": "CDG", "new york": "JFK", "tokyo": "NRT",
-        }
-        origin = dest = None
-        if m:
-            origin, dest = m.group(1).upper(), m.group(2).upper()
-        else:
-            mc = re.search(r"from\s+([a-zA-Z ]+?)\s+to\s+([a-zA-Z ]+?)(?:\s|[\.,?!]|$)", last_msg, re.I)
-            if mc:
-                origin = city_map.get(mc.group(1).strip().lower())
-                dest = city_map.get(mc.group(2).strip().lower())
+    if re.search(r"\b(flight|flights|fly|ticket|airfare|fare|cheapest|offer)\b", last_msg, re.I):
+        origin, dest = extract_flight_route(last_msg)
         if origin and dest:
             try:
                 from datetime import datetime, timedelta

@@ -8,6 +8,7 @@ import remarkGfm from "remark-gfm";
 import { chat } from "@/lib/chat.functions";
 
 type Msg = { role: "user" | "assistant"; content: string; ts: number };
+type AskChatEvent = CustomEvent<{ prompt?: string }>;
 
 const LS_KEY = "wc.chat.v1";
 
@@ -71,6 +72,16 @@ export function AiChatLauncher() {
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [messages, busy]);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const prompt = (event as AskChatEvent).detail?.prompt?.trim();
+      setOpen(true);
+      if (prompt) window.setTimeout(() => send(prompt), 0);
+    };
+    window.addEventListener("wc:chat:ask", handler);
+    return () => window.removeEventListener("wc:chat:ask", handler);
   }, [messages, busy]);
 
   async function send(text: string) {
