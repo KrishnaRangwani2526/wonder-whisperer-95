@@ -69,6 +69,7 @@ const INTERESTS = [
 
 function HeroCarousel() {
   const [i, setI] = useState(0);
+  const [query, setQuery] = useState("");
   useEffect(() => {
     const t = setInterval(() => setI((x) => (x + 1) % HERO_SLIDES.length), 5200);
     return () => clearInterval(t);
@@ -103,20 +104,27 @@ function HeroCarousel() {
 
         {/* Search bar */}
         <form
-          onSubmit={(e) => e.preventDefault()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const prompt = query.trim();
+            if (!prompt) return;
+            window.dispatchEvent(new CustomEvent("wc:chat:ask", { detail: { prompt } }));
+          }}
           className="mt-7 flex w-full max-w-2xl items-center gap-2 rounded-full bg-white p-1.5 shadow-2xl ring-1 ring-black/5"
         >
           <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" />
           <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
             placeholder="Where do you dream of going? e.g. Manali in December"
             className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground sm:text-base"
           />
-          <Link
-            to="/dream"
+          <button
+            type="submit"
             className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-orange-500 to-pink-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg hover:opacity-95 sm:px-5"
           >
-            Dream <ArrowRight className="h-4 w-4" />
-          </Link>
+            Ask AI <ArrowRight className="h-4 w-4" />
+          </button>
         </form>
 
         {/* Interest chips */}
