@@ -27,6 +27,7 @@ function withTimeout(ms: number) {
 }
 
 export async function chat(messages: ChatMsg[]) {
+  let lastFailure = "Live AI did not return a response.";
   const liveTimeout = withTimeout(CHAT_TIMEOUT_MS);
   try {
     const res = await fetch(`/api/chat`, {
@@ -37,8 +38,9 @@ export async function chat(messages: ChatMsg[]) {
     });
     const json = await res.json().catch(() => null);
     if (res.ok && json?.text) return { text: json.text as string, error: false };
-    if (json?.text) return { text: json.text as string, error: true };
+    lastFailure = json?.text || `/api/chat returned ${res.status}`;
   } catch {
+    lastFailure = "Same-origin Gemini chat route is unavailable.";
     // Try the local Python backend next.
   } finally {
     liveTimeout.done();
@@ -65,7 +67,7 @@ export async function chat(messages: ChatMsg[]) {
   }
 
   return {
-    text: "⚠️ Live AI is not connected. Check `GEMINI_API_KEY` in `backend/.env` and restart the app. The old canned offline chat is disabled so you do not see fake/pre-filled travel answers.",
+    text: `⚠️ Live AI is not connected. ${lastFailure}\n\nCheck \`GEMINI_API_KEY\` in \`backend/.env\` and restart the backend. The old canned offline chat is disabled so you do not see fake/pre-filled travel answers.`,
     error: true,
   };
 }
