@@ -84,8 +84,8 @@ function extractRoute(text: string) {
   if (!simpleTo) return null;
   const originName = pickKnownCity(simpleTo[1]);
   const destinationName = pickKnownCity(simpleTo[2]);
-  const origin = CITY_TO_IATA[originName];
-  const destination = CITY_TO_IATA[destinationName];
+  const origin = originName ? CITY_TO_IATA[originName] : undefined;
+  const destination = destinationName ? CITY_TO_IATA[destinationName] : undefined;
   return origin && destination ? { origin, destination } : null;
 }
 
@@ -116,11 +116,11 @@ function toInr(amount?: string, currency?: string) {
 }
 
 async function getLiveFlights(text: string) {
-  if (!/\b(flight|fly|ticket|airfare|cheapest|low price|offer)\b/i.test(text)) return [];
-  const duffelKey = process.env.DUFFEL_API_KEY;
-  if (!duffelKey) return [];
   const route = extractRoute(text);
   if (!route) return [];
+  if (!/\b(flight|flights|fly|ticket|airfare|fare|cheapest|low price|offer)\b/i.test(text)) return [];
+  const duffelKey = process.env.DUFFEL_API_KEY;
+  if (!duffelKey) return [];
   const date = extractDate(text);
   try {
     const res = await fetch("https://api.duffel.com/air/offer_requests?return_offers=true", {
