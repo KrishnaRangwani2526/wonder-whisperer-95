@@ -1,14 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { CalendarDays, Loader2, MapPin, Sparkles, Trophy, Users, Wallet } from "lucide-react";
+import { CalendarDays, Loader2, MapPin, MessageSquare, Sparkles, Trophy, Users, Wallet } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
 import { api } from "@/lib/api";
 import { PageHero } from "@/components/PageHero";
+import { patchTrip, getTrip } from "@/lib/tripStore";
 
 export const Route = createFileRoute("/plan")({
   validateSearch: (s: Record<string, unknown>) => ({
     dest: typeof s.dest === "string" ? s.dest : undefined,
+    name: typeof s.name === "string" ? s.name : undefined,
   }),
   head: () => ({
     meta: [
@@ -30,22 +32,35 @@ const PACE_TINT: Record<string, string> = {
 const inputCls = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 
 function PlanPage() {
-  const { dest: destFromSearch } = Route.useSearch();
+  const { dest: destFromSearch, name: nameFromSearch } = Route.useSearch();
+  const saved = typeof window !== "undefined" ? getTrip().planQuery : null;
 
-  const [destId, setDestId] = useState(destFromSearch ?? DESTINATIONS[0].id);
-  const [startDate, setStartDate] = useState("");
-  const [days, setDays] = useState(5);
-  const [travelers, setTravelers] = useState(2);
-  const [style, setStyle] = useState<string>("mid");
-  const [budget, setBudget] = useState(0);
-  const [likes, setLikes] = useState("food, scenic views");
-  const [dislikes, setDislikes] = useState("crowds");
-  const [includeFlight, setIncludeFlight] = useState(true);
+  // Try to resolve AI-suggested name to a dataset destination by fuzzy match
+  const resolvedFromName = useMemo(() => {
+    if (!nameFromSearch) return null;
+    const n = nameFromSearch.toLowerCase();
+    return DESTINATIONS.find((d) =>
+      d.name.toLowerCase() === n ||
+      d.name.toLowerCase().includes(n) ||
+      n.includes(d.name.toLowerCase())
+    );
+  }, [nameFromSearch]);
+
+  const [destId, setDestId] = useState(destFromSearch ?? resolvedFromName?.id ?? saved?.destination_id ?? DESTINATIONS[0].id);
+  const [startDate, setStartDate] = useState(saved?.start_date ?? "");
+  const [days, setDays] = useState<number>(saved?.duration_days ?? 5);
+  const [travelers, setTravelers] = useState<number>(saved?.travelers ?? 2);
+  const [style, setStyle] = useState<string>(saved?.style ?? "mid");
+  const [budget, setBudget] = useState<number>(saved?.budget_inr ?? 0);
+  const [likes, setLikes] = useState(saved?.likes?.join(", ") ?? "food, scenic views");
+  const [dislikes, setDislikes] = useState(saved?.dislikes?.join(", ") ?? "crowds");
+  const [includeFlight, setIncludeFlight] = useState(saved?.include_flight ?? true);
 
   const dest = useMemo(() => DESTINATIONS.find((d) => d.id === destId)!, [destId]);
 
   const mutation = useMutation({
     mutationFn: async (req: any) => api.plan(req),
+    onSuccess: (data, req) => patchTrip({ planQuery: req, planOptions: data }),
   });
 
   function onSubmit(e: React.FormEvent) {
@@ -139,11 +154,23 @@ function PlanPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-16">
+        {nameFromSearch && !resolvedFromName && (
+          <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 text-sm">
+            <b className="text-indigo-900">{nameFromSearch}</b> isn't in the curated dataset. We mapped you to <b>{dest.name}</b> for engine planning — for an AI-tailored itinerary of <b>{nameFromSearch}</b> specifically, click "Ask AI" below.
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("wc:chat:ask", { detail: { prompt: `Build a detailed ${days}-day itinerary for ${nameFromSearch} for ${travelers} travelers, ${style} style, budget ₹${budget || 80000}. Day-by-day with morning/afternoon/evening, food picks, costs in ₹, and total budget split.` } }))}
+              className="ml-2 inline-flex items-center gap-1 rounded-full bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+            >
+              <MessageSquare className="h-3 w-3" /> Ask AI for {nameFromSearch} plan
+            </button>
+          </div>
+        )}
         {mutation.isError && (
           <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
             Something went wrong. Try again.
           </p>
         )}
+
 
         {mutation.data && (
           <>
@@ -152,10 +179,26 @@ function PlanPage() {
                 <h2 className="font-display text-2xl font-bold sm:text-3xl">{mutation.data.destination.name} — 3 options</h2>
                 <p className="text-sm text-muted-foreground">{mutation.data.destination.tagline}</p>
               </div>
-              <Link to="/optimize" className="text-sm font-semibold text-brand hover:underline">
-                Send to Optimize →
-              </Link>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    const top = mutation.data.options[0];
+                    window.dispatchEvent(new CustomEvent("wc:chat:ask", { detail: { prompt: `My current plan for ${mutation.data.destination.name}: ${days} days, ${travelers} travelers, ₹${top.cost_inr.toLocaleString("en-IN")} total. Suggest 3 specific changes that cut cost by 15-25% while keeping the experience strong. Be specific (which day, which swap, ₹ savings).` } }));
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold hover:bg-secondary"
+                >
+                  <MessageSquare className="h-3 w-3" /> Ask AI about this plan
+                </button>
+                <button
+                  onClick={() => { patchTrip({ chosenItinerary: mutation.data.options[0] }); }}
+                  className="text-sm font-semibold text-brand hover:underline"
+                >
+                  Save & open Optimize →
+                </button>
+                <Link to="/optimize" className="text-sm font-semibold text-brand hover:underline">Optimize →</Link>
+              </div>
             </div>
+
 
             {/* Quick comparison table */}
             <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-card">

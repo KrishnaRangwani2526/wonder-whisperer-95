@@ -1,94 +1,88 @@
-// Recommendation engine — pure, deterministic scoring.
-// Matches user "dream" inputs against the destinations dataset.
-
+// Recommendation engine — interests are HARD filters, score only ranks survivors.
 import { DESTINATIONS, type Destination, type Interest, type Season } from "@/data/destinations";
 
 export interface DreamInput {
   interests: Interest[];
   seasons?: Season[];
   duration_days?: number;
-  origin_iata?: string; // e.g. "DEL" — used only for rough flight-cost weighting
+  origin_iata?: string;
   max_budget_per_day_inr?: number;
   avoid_crowds?: boolean;
 }
 
 export interface DestinationMatch {
   destination: Destination;
-  score: number; // 0..1
+  score: number;
   reasons: string[];
 }
 
 export function recommendDestinations(input: DreamInput, limit = 6): DestinationMatch[] {
   const { interests, seasons, duration_days, max_budget_per_day_inr, avoid_crowds } = input;
 
-  const scored = DESTINATIONS.map<DestinationMatch>((d) => {
+  // ---- HARD FILTERS ----
+  let pool: Destination[] = DESTINATIONS.slice();
+
+  if (interests.length > 0) {
+    // Must overlap at least one interest
+    pool = pool.filter((d) => d.interests.some((i) => interests.includes(i)));
+  }
+
+  if (seasons && seasons.length > 0) {
+    // Strict season match (avoid recommending Ladakh in winter, etc.)
+    pool = pool.filter((d) => d.best_seasons.some((s) => seasons.includes(s)));
+  }
+
+  if (max_budget_per_day_inr != null && max_budget_per_day_inr > 0) {
+    // Allow 15% slack so "budget 3000" still surfaces 3450 places
+    pool = pool.filter((d) => d.cost_per_day_inr <= max_budget_per_day_inr * 1.15);
+  }
+
+  if (avoid_crowds) {
+    pool = pool.filter((d) => d.crowd_factor <= 0.75);
+  }
+
+  // ---- SOFT SCORING on survivors ----
+  const scored = pool.map<DestinationMatch>((d) => {
     const reasons: string[] = [];
     let score = 0;
 
-    // Interest overlap (max 0.45)
     if (interests.length > 0) {
       const overlap = d.interests.filter((i) => interests.includes(i));
-      const interestScore = (overlap.length / interests.length) * 0.45;
-      score += interestScore;
-      if (overlap.length > 0) {
-        reasons.push(`Matches ${overlap.map((o) => o).join(", ")}`);
-      }
-    } else {
-      score += 0.2;
+      score += (overlap.length / Math.max(1, Math.min(interests.length, d.interests.length))) * 0.5;
+      reasons.push(`Matches ${overlap.join(", ")}`);
     }
 
-    // Season fit (max 0.2)
     if (seasons && seasons.length > 0) {
-      const seasonHit = d.best_seasons.some((s) => seasons.includes(s));
-      if (seasonHit) {
-        score += 0.2;
-        reasons.push("In peak season");
-      } else {
-        score -= 0.1;
-        reasons.push("Off-season — expect tradeoffs");
-      }
-    } else {
-      score += 0.1;
+      score += 0.2;
+      reasons.push("In peak season");
     }
 
-    // Duration fit (max 0.15)
     if (duration_days != null) {
       const [min, max] = d.ideal_duration_days;
       if (duration_days >= min && duration_days <= max) {
         score += 0.15;
         reasons.push(`Ideal for ${duration_days}-day trip`);
-      } else if (duration_days >= min - 1 && duration_days <= max + 2) {
-        score += 0.08;
+      } else {
+        const mid = (min + max) / 2;
+        score += Math.max(0, 0.1 - Math.abs(duration_days - mid) * 0.02);
       }
-    } else {
-      score += 0.075;
     }
 
-    // Budget fit (max 0.1)
-    if (max_budget_per_day_inr != null) {
+    if (max_budget_per_day_inr != null && max_budget_per_day_inr > 0) {
       if (d.cost_per_day_inr <= max_budget_per_day_inr) {
         score += 0.1;
         reasons.push(`Within ₹${max_budget_per_day_inr}/day budget`);
-      } else if (d.cost_per_day_inr <= max_budget_per_day_inr * 1.2) {
+      } else {
         score += 0.04;
       }
-    } else {
-      score += 0.05;
     }
 
-    // Crowd preference (max 0.1)
     if (avoid_crowds) {
       score += (1 - d.crowd_factor) * 0.1;
       if (d.crowd_factor < 0.5) reasons.push("Off the beaten path");
-    } else {
-      score += 0.05;
     }
 
-    return {
-      destination: d,
-      score: Math.max(0, Math.min(1, score)),
-      reasons,
-    };
+    return { destination: d, score: Math.max(0, Math.min(1, score)), reasons };
   });
 
   return scored.sort((a, b) => b.score - a.score).slice(0, limit);
