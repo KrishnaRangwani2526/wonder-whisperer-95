@@ -179,10 +179,25 @@ function PlanPage() {
                 <h2 className="font-display text-2xl font-bold sm:text-3xl">{mutation.data.destination.name} — 3 options</h2>
                 <p className="text-sm text-muted-foreground">{mutation.data.destination.tagline}</p>
               </div>
-              <Link to="/optimize" className="text-sm font-semibold text-brand hover:underline">
-                Send to Optimize →
-              </Link>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    const top = mutation.data.options[0];
+                    window.dispatchEvent(new CustomEvent("wc:chat:ask", { detail: { prompt: `My current plan for ${mutation.data.destination.name}: ${days} days, ${travelers} travelers, ₹${top.cost_inr.toLocaleString("en-IN")} total. Suggest 3 specific changes that cut cost by 15-25% while keeping the experience strong. Be specific (which day, which swap, ₹ savings).` } }))}
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold hover:bg-secondary"
+                >
+                  <MessageSquare className="h-3 w-3" /> Ask AI about this plan
+                </button>
+                <button
+                  onClick={() => { patchTrip({ chosenItinerary: mutation.data.options[0] }); }}
+                  className="text-sm font-semibold text-brand hover:underline"
+                >
+                  Save & open Optimize →
+                </button>
+                <Link to="/optimize" className="text-sm font-semibold text-brand hover:underline">Optimize →</Link>
+              </div>
             </div>
+
 
             {/* Quick comparison table */}
             <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-card">
