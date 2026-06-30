@@ -154,11 +154,23 @@ function PlanPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-16">
+        {nameFromSearch && !resolvedFromName && (
+          <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 text-sm">
+            <b className="text-indigo-900">{nameFromSearch}</b> isn't in the curated dataset. We mapped you to <b>{dest.name}</b> for engine planning — for an AI-tailored itinerary of <b>{nameFromSearch}</b> specifically, click "Ask AI" below.
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("wc:chat:ask", { detail: { prompt: `Build a detailed ${days}-day itinerary for ${nameFromSearch} for ${travelers} travelers, ${style} style, budget ₹${budget || 80000}. Day-by-day with morning/afternoon/evening, food picks, costs in ₹, and total budget split.` } }))}
+              className="ml-2 inline-flex items-center gap-1 rounded-full bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+            >
+              <MessageSquare className="h-3 w-3" /> Ask AI for {nameFromSearch} plan
+            </button>
+          </div>
+        )}
         {mutation.isError && (
           <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
             Something went wrong. Try again.
           </p>
         )}
+
 
         {mutation.data && (
           <>
