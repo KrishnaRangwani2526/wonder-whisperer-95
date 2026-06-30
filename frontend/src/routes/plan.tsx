@@ -183,7 +183,8 @@ function PlanPage() {
                 <button
                   onClick={() => {
                     const top = mutation.data.options[0];
-                    window.dispatchEvent(new CustomEvent("wc:chat:ask", { detail: { prompt: `My current plan for ${mutation.data.destination.name}: ${days} days, ${travelers} travelers, ₹${top.cost_inr.toLocaleString("en-IN")} total. Suggest 3 specific changes that cut cost by 15-25% while keeping the experience strong. Be specific (which day, which swap, ₹ savings).` } }))}
+                    window.dispatchEvent(new CustomEvent("wc:chat:ask", { detail: { prompt: `My current plan for ${mutation.data.destination.name}: ${days} days, ${travelers} travelers, ₹${top.cost_inr.toLocaleString("en-IN")} total. Suggest 3 specific changes that cut cost by 15-25% while keeping the experience strong. Be specific (which day, which swap, ₹ savings).` } }));
+                  }}
                   className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold hover:bg-secondary"
                 >
                   <MessageSquare className="h-3 w-3" /> Ask AI about this plan
