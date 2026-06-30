@@ -1,14 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { CalendarDays, Loader2, MapPin, Sparkles, Trophy, Users, Wallet } from "lucide-react";
+import { CalendarDays, Loader2, MapPin, MessageSquare, Sparkles, Trophy, Users, Wallet } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
 import { api } from "@/lib/api";
 import { PageHero } from "@/components/PageHero";
+import { patchTrip, getTrip } from "@/lib/tripStore";
 
 export const Route = createFileRoute("/plan")({
   validateSearch: (s: Record<string, unknown>) => ({
     dest: typeof s.dest === "string" ? s.dest : undefined,
+    name: typeof s.name === "string" ? s.name : undefined,
   }),
   head: () => ({
     meta: [
