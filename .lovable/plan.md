@@ -1,66 +1,68 @@
-# AI Travel Copilot — Complete End-to-End Wiring
 
-Goal: every persona's flow works on your local PC with the keys already in `backend/.env`, returns Gemini-fine-tuned output (not canned), and renders structured/labeled UI with charts and images. No new keys required (Firecrawl skipped per your choice; httpx+BeautifulSoup scraper stays).
+This is a large, cross-cutting change. I'll do it as one coherent pass so flows stay connected, but I want to confirm scope and a couple of trade-offs before I start writing — once I begin, the diff will be very large and partial backtracking is expensive.
 
-## What I'll build / fix
+## What I'll fix (per section)
 
-### 1. Destination Discovery (Persona 1 + 2)
-- Backend `/dream` already returns ranked picks. **Add**: per-result "AI reason" pulled from Gemini in one batched call (not per-card, to stay <10s), plus Unsplash source-URL images (no API key — `source.unsplash.com/1200x600/?<destination>,india`).
-- Frontend `dream.tsx`: render hero image per card, AI reason as italic blurb, expandable "Why this fits" panel.
+### 1. Dream — filters actually filter + AI fallback
+- Rewrite `recommendDestinations` so interest filters are **hard filters** (beaches ⇒ only coastal/beach destinations), with score used only to rank what survives.
+- Apply season, budget/day, duration, crowd as additional hard filters; soft-score only when the user leaves a field blank.
+- Replace missing hero images with a deterministic Unsplash fallback by destination slug (no broken tiles).
+- When the curated dataset has fewer than N matches for the filter combo, call Gemini (`/api/chat` proxy with Google grounding) to return *real-world* destinations matching the filters (beaches under ₹X, August, low crowd, etc.) and render them as cards with an "Ask AI more about this" button that opens the chat drawer pre-seeded with that destination.
+- "Send to Plan" passes the chosen destination via URL + sessionStorage so Plan opens pre-filled.
 
-### 2. Flight Search (Persona 4)
-- `/book/search` already hits Duffel live. **Add**: `/book/flex-search` that runs ±3 day searches in parallel, returns the cheapest date and "shift by N days, save ₹X" hint.
-- Apply ranking formula: `0.5*price + 0.2*duration + 0.2*stops + 0.1*airline_rating` (airline_rating from a static lookup table for IndiGo/AI/BA/etc., default 3.5).
-- Frontend `book.tsx`: table with rank score, savings banner, Recharts bar chart of price across flex dates.
+### 2. Plan — works for any destination (incl. AI ones), chat-editable
+- Plan accepts a destination id OR a free-text destination name (for AI-suggested places not in the dataset).
+- For dataset destinations: keep the deterministic 3-itinerary engine.
+- For AI destinations: call Gemini with structured output to return the same 3-itinerary shape (pace: easy/balanced/packed, day-by-day, cost in INR, reasons).
+- Add a chat panel on the plan page: user can say "swap day 3 to something quieter" / "cut budget by 20%" and the itinerary mutates in place (stored in zustand + sessionStorage).
+- "Send to Optimize" persists the chosen itinerary.
 
-### 3. Itinerary Analyzer (Persona 3) — **biggest gap**
-- New backend route `POST /analyze` accepting `{ mode: "url"|"pdf"|"text", payload }`.
-  - URL → existing `scrape_url` helper.
-  - PDF → reuse `extract_pdf_text` (pdfplumber already in requirements).
-  - Text → pass-through.
-- Pipeline: scrape → Gemini structured-output prompt → JSON `{destinations[], days[], hotels[], activities[], pace_warnings[], cost_breakdown, experience_score:{budget,comfort,exploration,value}, pros[], cons[], optimization_tips[], cheaper_alternatives[]}`.
-- Frontend `analyze.tsx` (currently coming-soon): tabs for URL/PDF/Text input, results show scorecard (Recharts radar for the 4 scores), pace timeline, pros/cons columns, cost breakdown bar chart.
+### 3. Optimize — detailed editable itinerary + side AI
+- Pull the itinerary persisted from Plan. Render each day as editable rows (add/remove/reorder places, edit time/cost).
+- Live budget bar recomputes on every edit.
+- Side AI chat ("budget optimizer") grounded with the current itinerary JSON — answers re-cost, re-pace, swap suggestions, and can apply changes via a structured tool call.
+- "Save to Sightsee" snapshots the final itinerary.
+- "Send to Book" carries dates + city list.
 
-### 4. AI Trip Generator (Persona 2)
-- `/plan` already exists with deterministic engine. **Wrap with** Gemini polish via `/ai/plan-enhance` already wired — confirm prompt asks for day-by-day with flights/hotels/activities/cost and structured JSON, then merge into existing PlanResultCard.
-- Frontend `plan.tsx`: show daily timeline + Recharts pie chart of cost split (flights/hotels/activities/food).
+### 4. Book — real flights + trains + multi-leg
+- Keep Duffel for flights (already live, ranked 50/20/20/10).
+- Add origin/destination inputs (default from Optimize handoff).
+- Multi-city support: if itinerary covers 2+ cities, render each leg with its own flight/train results and a "total trip cost" summary.
+- Trains: India trains — there is **no truly free real-time IRCTC seat-availability API**. I'll wire RailwayAPI / Indian Rail public endpoints where they work and otherwise display a clear "live seat data unavailable; here are typical options" notice rather than fake data. *I need your call on this — see Question 1.*
+- Floating "saved itinerary" mini-card on the side, clickable to expand/edit.
 
-### 5. Chatbot polish
-- Already pure Gemini. **Add** function-calling style: when user asks "find flights DEL→GOI", chat backend detects intent and calls `/book/search` internally, returns formatted reply with real prices. Currently it just answers conversationally.
+### 5. Travel — city-focused map with categorized POIs
+- Switch map to city-focused (auto-fit bounds of selected city, not full-India).
+- Top filter chips: Tourist, Food, Stay, Transport, Viewpoint, Saved-from-itinerary.
+- POIs from a Places API. **Google Places (New) via the Lovable connector is the best fit** — works without the user supplying a key. *Question 2 below.*
+- Multi-select POIs → compute shortest route (TSP nearest-neighbor for ≤8 stops, OSRM for road geometry) and draw connecting polyline.
+- Each category gets its own icon + color, toggleable from the side panel.
 
-## Technical details
+### 6. Cross-section persistence
+- Single zustand store (`useTripStore`) persisted to `sessionStorage`: `dreamFilters`, `dreamResults`, `selectedDestination`, `planOptions`, `chosenItinerary`, `optimizedItinerary`, `bookingLegs`, `savedTrips`.
+- Returning to any page restores its last state.
 
-- **Charts**: `recharts` (already in frontend deps — verified).
-- **Images**: `https://source.unsplash.com/1200x600/?<query>` — no API key, works in `<img>` tag.
-- **Airline ratings table**: hardcoded in `backend/engines/flight_apis.py`.
-- **PDF upload**: frontend uses `<input type=file>` → base64 → POST to backend (no multipart needed for ≤5MB).
-- **Gemini structured output**: use `response_mime_type="application/json"` + JSON schema in prompt.
-- **Caching**: in-memory dict in backend for analyzer results (key = URL hash) to keep <10s on re-views.
+### 7. AI chat — always real, never canned
+- `/api/chat` already uses Gemini + Google grounding + Duffel for flight intents. I'll extend it with: itinerary-edit intent, budget-optimize intent, place-detail intent — each returns structured JSON the calling page can apply.
+- Remove every remaining offline canned-response path.
 
-## File changes
+## Technical notes (skip if non-technical)
+- Stack: TanStack Start server routes for `/api/chat`, `/api/places`, `/api/trains`. Gemini via user's `GEMINI_API_KEY`. Duffel for flights. Google Places via Lovable connector if approved.
+- New files: `frontend/src/lib/tripStore.ts`, `frontend/src/components/ItineraryEditor.tsx`, `frontend/src/components/SideChat.tsx`, `frontend/src/routes/api/places.ts`, `frontend/src/routes/api/trains.ts`, `frontend/src/routes/api/itinerary.ts` (AI itinerary generator).
+- Rewrites: `dream.tsx`, `plan.tsx`, `optimize.tsx`, `book.tsx`, `travel.tsx`, `recommendation.ts`, `chat.functions.ts`.
 
-```
-backend/main.py               +/analyze, +/book/flex-search, intent detection in /ai/chat
-backend/engines/analyzer.py   NEW — orchestrates scrape→Gemini→JSON
-backend/engines/flight_apis.py  +airline_ratings, +ranking score, +flex search helper
-backend/data/airline_ratings.py NEW
-frontend/src/routes/analyze.tsx     REWRITE (replaces coming-soon)
-frontend/src/routes/dream.tsx       + images, + AI reason panel
-frontend/src/routes/book.tsx        + flex chart, + savings banner, + ranked table
-frontend/src/routes/plan.tsx        + cost pie, + day timeline polish
-frontend/src/lib/analyze.functions.ts NEW client wrapper
-frontend/src/lib/chat.functions.ts   detect flight intent → call /book/search
-frontend/src/components/charts/*    NEW small Recharts wrappers
-```
+## Questions before I start
 
-## Smoke test I'll run after build
+1. **Indian train seat availability** — there is no free real-time IRCTC API. Options:
+   a) Use a paid provider (RapidAPI IRCTC, ~₹500/mo) — you'd add an API key.
+   b) Use what's free (train schedule + station info, no live seat status) and label honestly.
+   c) Skip trains, flights only.
 
-1. `curl /health` → all 4 keys true
-2. `/dream` mountains+photography 6d ₹75k → 5 picks with images + reasons
-3. `/book/flex-search DEL→GOI 2026-07-15 ±3` → cheapest date + savings hint
-4. `/analyze` with `https://www.30sundays.club/...` → JSON with 4 scores + pace warnings
-5. `/plan` Delhi 7d ₹1.5L luxury → daily plan + cost split
-6. `/ai/chat "cheapest flight DEL to Bali October"` → reply includes real Duffel prices
-7. Playwright: visit each route, screenshot, confirm charts render
+2. **Places data for the city map** — pick one:
+   a) Enable Lovable's Google Maps connector (free for you, no key needed, works on `*.lovable.app` preview; custom domain needs your own key later). Recommended.
+   b) Use OpenStreetMap Overpass (free, less complete for restaurants/hotels).
+   c) You provide a Google Maps API key.
 
-ETA: 1 long build pass. I'll report each smoke-test result with the actual output at the end.
+3. **Scope confirmation** — this is ~15 file rewrites + 5 new files in one pass. OK to proceed once you answer 1 & 2, or do you want me to split it into two deliveries (Dream+Plan+Optimize first, then Book+Travel)?
+
+Answer 1, 2, 3 and I'll execute the whole plan in one go.
