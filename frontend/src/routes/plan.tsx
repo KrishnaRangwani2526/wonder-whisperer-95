@@ -32,22 +32,35 @@ const PACE_TINT: Record<string, string> = {
 const inputCls = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 
 function PlanPage() {
-  const { dest: destFromSearch } = Route.useSearch();
+  const { dest: destFromSearch, name: nameFromSearch } = Route.useSearch();
+  const saved = typeof window !== "undefined" ? getTrip().planQuery : null;
 
-  const [destId, setDestId] = useState(destFromSearch ?? DESTINATIONS[0].id);
-  const [startDate, setStartDate] = useState("");
-  const [days, setDays] = useState(5);
-  const [travelers, setTravelers] = useState(2);
-  const [style, setStyle] = useState<string>("mid");
-  const [budget, setBudget] = useState(0);
-  const [likes, setLikes] = useState("food, scenic views");
-  const [dislikes, setDislikes] = useState("crowds");
-  const [includeFlight, setIncludeFlight] = useState(true);
+  // Try to resolve AI-suggested name to a dataset destination by fuzzy match
+  const resolvedFromName = useMemo(() => {
+    if (!nameFromSearch) return null;
+    const n = nameFromSearch.toLowerCase();
+    return DESTINATIONS.find((d) =>
+      d.name.toLowerCase() === n ||
+      d.name.toLowerCase().includes(n) ||
+      n.includes(d.name.toLowerCase())
+    );
+  }, [nameFromSearch]);
+
+  const [destId, setDestId] = useState(destFromSearch ?? resolvedFromName?.id ?? saved?.destination_id ?? DESTINATIONS[0].id);
+  const [startDate, setStartDate] = useState(saved?.start_date ?? "");
+  const [days, setDays] = useState<number>(saved?.duration_days ?? 5);
+  const [travelers, setTravelers] = useState<number>(saved?.travelers ?? 2);
+  const [style, setStyle] = useState<string>(saved?.style ?? "mid");
+  const [budget, setBudget] = useState<number>(saved?.budget_inr ?? 0);
+  const [likes, setLikes] = useState(saved?.likes?.join(", ") ?? "food, scenic views");
+  const [dislikes, setDislikes] = useState(saved?.dislikes?.join(", ") ?? "crowds");
+  const [includeFlight, setIncludeFlight] = useState(saved?.include_flight ?? true);
 
   const dest = useMemo(() => DESTINATIONS.find((d) => d.id === destId)!, [destId]);
 
   const mutation = useMutation({
     mutationFn: async (req: any) => api.plan(req),
+    onSuccess: (data, req) => patchTrip({ planQuery: req, planOptions: data }),
   });
 
   function onSubmit(e: React.FormEvent) {
