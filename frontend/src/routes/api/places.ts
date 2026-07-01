@@ -10,14 +10,30 @@ const CATEGORY_QUERY: Record<string, string> = {
 };
 
 async function overpass(query: string) {
-  const url = "https://overpass-api.de/api/interpreter";
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `data=${encodeURIComponent(query)}`,
-  });
-  if (!res.ok) throw new Error(`Overpass ${res.status}`);
-  return res.json() as Promise<{ elements: any[] }>;
+  const endpoints = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+  ];
+  let lastErr = "";
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "WanderCompanion/1.0 (travel-app)",
+          Accept: "application/json",
+        },
+        body: `data=${encodeURIComponent(query)}`,
+      });
+      if (res.ok) return (await res.json()) as { elements: any[] };
+      lastErr = `${url} → ${res.status}`;
+    } catch (e: any) {
+      lastErr = `${url} → ${e?.message || "fetch failed"}`;
+    }
+  }
+  throw new Error(`Overpass unavailable (${lastErr})`);
 }
 
 function elementCenter(el: any): [number, number] | null {
