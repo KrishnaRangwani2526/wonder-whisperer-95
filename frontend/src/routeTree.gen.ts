@@ -18,6 +18,8 @@ import { Route as DreamRouteImport } from './routes/dream'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as AnalyzeRouteImport } from './routes/analyze'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiTrainsRouteImport } from './routes/api/trains'
+import { Route as ApiPlacesRouteImport } from './routes/api/places'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 
 const TravelRoute = TravelRouteImport.update({
@@ -65,6 +67,16 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTrainsRoute = ApiTrainsRouteImport.update({
+  id: '/api/trains',
+  path: '/api/trains',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPlacesRoute = ApiPlacesRouteImport.update({
+  id: '/api/places',
+  path: '/api/places',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
@@ -82,6 +94,8 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/travel': typeof TravelRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/places': typeof ApiPlacesRoute
+  '/api/trains': typeof ApiTrainsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -94,6 +108,8 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/travel': typeof TravelRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/places': typeof ApiPlacesRoute
+  '/api/trains': typeof ApiTrainsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,6 +123,8 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/travel': typeof TravelRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/places': typeof ApiPlacesRoute
+  '/api/trains': typeof ApiTrainsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,6 +139,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/travel'
     | '/api/chat'
+    | '/api/places'
+    | '/api/trains'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -133,6 +153,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/travel'
     | '/api/chat'
+    | '/api/places'
+    | '/api/trains'
   id:
     | '__root__'
     | '/'
@@ -145,6 +167,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/travel'
     | '/api/chat'
+    | '/api/places'
+    | '/api/trains'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +182,8 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TravelRoute: typeof TravelRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiPlacesRoute: typeof ApiPlacesRoute
+  ApiTrainsRoute: typeof ApiTrainsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -225,6 +251,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/trains': {
+      id: '/api/trains'
+      path: '/api/trains'
+      fullPath: '/api/trains'
+      preLoaderRoute: typeof ApiTrainsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/places': {
+      id: '/api/places'
+      path: '/api/places'
+      fullPath: '/api/places'
+      preLoaderRoute: typeof ApiPlacesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/chat': {
       id: '/api/chat'
       path: '/api/chat'
@@ -246,6 +286,8 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TravelRoute: TravelRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiPlacesRoute: ApiPlacesRoute,
+  ApiTrainsRoute: ApiTrainsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
