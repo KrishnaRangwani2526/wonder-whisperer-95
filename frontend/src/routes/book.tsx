@@ -136,19 +136,18 @@ function BookPage() {
 
   useEffect(() => {
     // Load booking options from backend
-    api.book({ destination_id: destId, travelers, nights, origin: profile.origin_city })
+    api.book({ destination_id: destId, travelers, nights, origin })
       .then((data: any) => {
         setFlights(data.flights || []);
         setTrains(data.trains || []);
         setHotels(data.hotels || []);
       })
       .catch(() => {
-        // Fallback to empty arrays if backend fails
         setFlights([]);
         setTrains([]);
         setHotels([]);
       });
-  }, [destId, travelers, nights, profile.origin_city]);
+  }, [destId, travelers, nights, origin]);
 
   function saveProfile() {
     if (typeof window === "undefined") return;
