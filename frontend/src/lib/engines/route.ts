@@ -80,6 +80,7 @@ function twoOpt(order: number[], stops: Stop[], closed: boolean): number[] {
 export interface OptimizeRouteInput {
   stops: Stop[];
   start_id?: string;
+  end_id?: string; // pin last stop
   closed?: boolean; // return to start
 }
 
@@ -89,8 +90,32 @@ export function optimizeRoute(input: OptimizeRouteInput): RoutePlan {
   if (stops.length === 1) return { order: [stops[0].id], total_km: 0, legs: [] };
 
   const startIdx = Math.max(0, stops.findIndex((s) => s.id === input.start_id));
+  const endIdx = input.end_id ? stops.findIndex((s) => s.id === input.end_id) : -1;
+
+  // Nearest-neighbor seed from start, then 2-opt.
   const seed = nearestNeighbor(stops, startIdx === -1 ? 0 : startIdx);
-  const optimal = twoOpt(seed, stops, input.closed ?? false);
+  let optimal = twoOpt(seed, stops, input.closed ?? false);
+
+  // If end is pinned, move it to the last position and re-run 2-opt on the middle.
+  if (endIdx >= 0 && endIdx !== startIdx) {
+    optimal = optimal.filter((i) => i !== endIdx);
+    optimal.push(endIdx);
+    // 2-opt on the interior (keep first and last fixed)
+    let improved = true;
+    let guard = 0;
+    while (improved && guard++ < 30) {
+      improved = false;
+      for (let i = 1; i < optimal.length - 2; i++) {
+        for (let k = i + 1; k < optimal.length - 1; k++) {
+          const next = optimal.slice(0, i).concat(optimal.slice(i, k + 1).reverse(), optimal.slice(k + 1));
+          if (tourLength(next, stops, false) + 1e-9 < tourLength(optimal, stops, false)) {
+            optimal = next;
+            improved = true;
+          }
+        }
+      }
+    }
+  }
 
   const legs: RoutePlan["legs"] = [];
   let total = 0;
@@ -115,3 +140,4 @@ export function optimizeRoute(input: OptimizeRouteInput): RoutePlan {
     legs,
   };
 }
+
