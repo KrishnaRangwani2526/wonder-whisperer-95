@@ -41,8 +41,19 @@ function TravelPage() {
   }, [ids, trip.bookingLegs]);
 
   const [selected, setSelected] = useState<string[]>(initial);
+  const [startId, setStartId] = useState<string>(() => initial[0] || "");
+  const [endId, setEndId] = useState<string>(() => initial[initial.length - 1] || "");
+  useEffect(() => {
+    if (startId && !selected.includes(startId)) setStartId(selected[0] || "");
+    if (endId && !selected.includes(endId)) setEndId(selected[selected.length - 1] || "");
+    if (!startId && selected[0]) setStartId(selected[0]);
+    if (!endId && selected.length > 1) setEndId(selected[selected.length - 1]);
+  }, [selected]); // eslint-disable-line
   const dests = selected.map((id) => DESTINATIONS.find((d) => d.id === id)).filter(Boolean) as Destination[];
-  const route = useMemo(() => optimizeRoute({ stops: dests.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng })) }), [dests]);
+  const route = useMemo(
+    () => optimizeRoute({ stops: dests.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng })), start_id: startId, end_id: endId || undefined }),
+    [dests, startId, endId],
+  );
   const ordered = route.order.map((id) => dests.find((d) => d.id === id)!).filter(Boolean);
 
   const [active, setActive] = useState(0);
