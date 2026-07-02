@@ -109,12 +109,19 @@ export const Route = createFileRoute("/book")({
 const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 
 function BookPage() {
+  const [trip] = useTrip();
+  const [origin, setOrigin] = useState<string>("DEL");
   const [destId, setDestId] = useState(DESTINATIONS[0].id);
   const [travelers, setTravelers] = useState(2);
   const [nights, setNights] = useState(4);
   const [tab, setTab] = useState<Tab>("flights");
   const [profile, setProfile] = useState<TravelerProfile>(DEFAULT_PROFILE);
   const [saved, setSaved] = useState(false);
+  // Seed destination from Dream/Plan selection when present
+  useEffect(() => {
+    const sel = trip.selectedDestination?.id;
+    if (sel && DESTINATIONS.some((d) => d.id === sel)) setDestId(sel);
+  }, [trip.selectedDestination?.id]);
 
   const [flights, setFlights] = useState<FlightOption[]>([]);
   const [trains, setTrains] = useState<TrainOption[]>([]);
