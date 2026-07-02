@@ -170,7 +170,12 @@ function BookPage() {
       <section className="mx-auto max-w-7xl px-4 py-8">
         <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
           <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-7">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Origin">
+                <select value={origin} onChange={(e) => setOrigin(e.target.value)} className={inp}>
+                  {ORIGIN_CITIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                </select>
+              </Field>
               <Field label="Destination">
                 <select value={destId} onChange={(e) => setDestId(e.target.value)} className={inp}>
                   {DESTINATIONS.map((d) => <option key={d.id} value={d.id}>{d.name}, {d.state}</option>)}
