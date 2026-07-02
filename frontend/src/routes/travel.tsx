@@ -41,8 +41,19 @@ function TravelPage() {
   }, [ids, trip.bookingLegs]);
 
   const [selected, setSelected] = useState<string[]>(initial);
+  const [startId, setStartId] = useState<string>(() => initial[0] || "");
+  const [endId, setEndId] = useState<string>(() => initial[initial.length - 1] || "");
+  useEffect(() => {
+    if (startId && !selected.includes(startId)) setStartId(selected[0] || "");
+    if (endId && !selected.includes(endId)) setEndId(selected[selected.length - 1] || "");
+    if (!startId && selected[0]) setStartId(selected[0]);
+    if (!endId && selected.length > 1) setEndId(selected[selected.length - 1]);
+  }, [selected]); // eslint-disable-line
   const dests = selected.map((id) => DESTINATIONS.find((d) => d.id === id)).filter(Boolean) as Destination[];
-  const route = useMemo(() => optimizeRoute({ stops: dests.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng })) }), [dests]);
+  const route = useMemo(
+    () => optimizeRoute({ stops: dests.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng })), start_id: startId, end_id: endId || undefined }),
+    [dests, startId, endId],
+  );
   const ordered = route.order.map((id) => dests.find((d) => d.id === id)!).filter(Boolean);
 
   const [active, setActive] = useState(0);
@@ -116,6 +127,25 @@ function TravelPage() {
       />
 
       <section className="mx-auto max-w-7xl px-4 py-8">
+        {selected.length >= 2 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2 text-xs">
+            <span className="ml-1 font-semibold text-muted-foreground">Pin route:</span>
+            <label className="flex items-center gap-1">
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">Start</span>
+              <select value={startId} onChange={(e) => setStartId(e.target.value)} className="rounded-md border border-input bg-background px-2 py-1 text-xs">
+                {selected.map((id) => { const d = DESTINATIONS.find((x) => x.id === id); return d ? <option key={id} value={id}>{d.name}</option> : null; })}
+              </select>
+            </label>
+            <label className="flex items-center gap-1">
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-800">End</span>
+              <select value={endId} onChange={(e) => setEndId(e.target.value)} className="rounded-md border border-input bg-background px-2 py-1 text-xs">
+                <option value="">Auto</option>
+                {selected.filter((id) => id !== startId).map((id) => { const d = DESTINATIONS.find((x) => x.id === id); return d ? <option key={id} value={id}>{d.name}</option> : null; })}
+              </select>
+            </label>
+            <span className="ml-auto mr-1 text-muted-foreground">Route: <b className="text-foreground">{route.total_km} km</b></span>
+          </div>
+        )}
         <div className="mb-4 flex flex-wrap gap-2">
           {DESTINATIONS.map((d) => {
             const on = selected.includes(d.id);

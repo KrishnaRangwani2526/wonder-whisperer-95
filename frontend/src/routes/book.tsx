@@ -1,13 +1,41 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Plane, Train, Hotel, ExternalLink, Save, User, Check, Star, Sparkles, Loader2, Calendar, TrendingDown } from "lucide-react";
+import { Plane, Train, Hotel, ExternalLink, Save, User, Check, Star, Sparkles, Loader2, Calendar, TrendingDown, MapPin, Plus, X as XIcon, ArrowRight } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
 import { api } from "@/lib/api";
 import { PageHero } from "@/components/PageHero";
 import { FlexPriceLine } from "@/components/charts";
-
+import { useTrip } from "@/lib/tripStore";
 
 const PROFILE_KEY = "wc.travelerProfile";
+
+// Common Indian origin cities → IATA
+const ORIGIN_CITIES: { code: string; label: string }[] = [
+  { code: "DEL", label: "Delhi (DEL)" },
+  { code: "BOM", label: "Mumbai (BOM)" },
+  { code: "BLR", label: "Bangalore (BLR)" },
+  { code: "MAA", label: "Chennai (MAA)" },
+  { code: "CCU", label: "Kolkata (CCU)" },
+  { code: "HYD", label: "Hyderabad (HYD)" },
+  { code: "PNQ", label: "Pune (PNQ)" },
+  { code: "AMD", label: "Ahmedabad (AMD)" },
+  { code: "COK", label: "Kochi (COK)" },
+  { code: "JAI", label: "Jaipur (JAI)" },
+  { code: "LKO", label: "Lucknow (LKO)" },
+  { code: "IXC", label: "Chandigarh (IXC)" },
+  { code: "GAU", label: "Guwahati (GAU)" },
+  { code: "BBI", label: "Bhubaneswar (BBI)" },
+];
+
+const IATA_TO_CITY_NAME: Record<string, string> = {
+  DEL: "delhi", BOM: "mumbai", BLR: "bangalore", MAA: "chennai", CCU: "kolkata",
+  HYD: "hyderabad", PNQ: "pune", AMD: "ahmedabad", COK: "kochi", JAI: "jaipur",
+  LKO: "lucknow", IXC: "chandigarh", GAU: "guwahati", BBI: "bhubaneswar",
+  GOI: "goa", ATQ: "amritsar", CDG: "chandigarh", IXL: "leh", SXR: "srinagar",
+  VNS: "varanasi", AGR: "agra", UDR: "udaipur", JSA: "jaisalmer", DED: "dehradun",
+  TVC: "trivandrum",
+};
+
 type Tab = "flights" | "trains" | "hotels";
 
 interface FlightOption {
@@ -81,12 +109,19 @@ export const Route = createFileRoute("/book")({
 const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 
 function BookPage() {
+  const [trip] = useTrip();
+  const [origin, setOrigin] = useState<string>("DEL");
   const [destId, setDestId] = useState(DESTINATIONS[0].id);
   const [travelers, setTravelers] = useState(2);
   const [nights, setNights] = useState(4);
   const [tab, setTab] = useState<Tab>("flights");
   const [profile, setProfile] = useState<TravelerProfile>(DEFAULT_PROFILE);
   const [saved, setSaved] = useState(false);
+  // Seed destination from Dream/Plan selection when present
+  useEffect(() => {
+    const sel = trip.selectedDestination?.id;
+    if (sel && DESTINATIONS.some((d) => d.id === sel)) setDestId(sel);
+  }, [trip.selectedDestination?.id]);
 
   const [flights, setFlights] = useState<FlightOption[]>([]);
   const [trains, setTrains] = useState<TrainOption[]>([]);
@@ -101,19 +136,18 @@ function BookPage() {
 
   useEffect(() => {
     // Load booking options from backend
-    api.book({ destination_id: destId, travelers, nights, origin: profile.origin_city })
+    api.book({ destination_id: destId, travelers, nights, origin })
       .then((data: any) => {
         setFlights(data.flights || []);
         setTrains(data.trains || []);
         setHotels(data.hotels || []);
       })
       .catch(() => {
-        // Fallback to empty arrays if backend fails
         setFlights([]);
         setTrains([]);
         setHotels([]);
       });
-  }, [destId, travelers, nights, profile.origin_city]);
+  }, [destId, travelers, nights, origin]);
 
   function saveProfile() {
     if (typeof window === "undefined") return;
@@ -136,7 +170,12 @@ function BookPage() {
       <section className="mx-auto max-w-7xl px-4 py-8">
         <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
           <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-7">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Origin">
+                <select value={origin} onChange={(e) => setOrigin(e.target.value)} className={inp}>
+                  {ORIGIN_CITIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                </select>
+              </Field>
               <Field label="Destination">
                 <select value={destId} onChange={(e) => setDestId(e.target.value)} className={inp}>
                   {DESTINATIONS.map((d) => <option key={d.id} value={d.id}>{d.name}, {d.state}</option>)}
@@ -212,6 +251,7 @@ function BookPage() {
         </div>
       </section>
 
+      <MultiLegPanel defaultOrigin={origin} savedDests={savedDestChain(trip)} />
       <FlexSearchPanel />
 
       <section className="mx-auto max-w-7xl px-4 pb-12">
@@ -395,4 +435,173 @@ function FlexSearchPanel() {
     </section>
   );
 }
+
+// ---------- Multi-leg connecting search ----------
+type Leg = { id: string; from: string; to: string; date: string };
+
+function savedDestChain(trip: any): string[] {
+  const chain: string[] = [];
+  const seed = trip?.selectedDestination?.id as string | undefined;
+  if (seed) {
+    const d = DESTINATIONS.find((x) => x.id === seed);
+    if (d?.nearest_airport_iata) chain.push(d.nearest_airport_iata);
+  }
+  const savedTrips = trip?.savedTrips || [];
+  for (const s of savedTrips) {
+    const dest = s?.itinerary?.destination;
+    if (dest?.nearest_airport_iata && !chain.includes(dest.nearest_airport_iata)) {
+      chain.push(dest.nearest_airport_iata);
+    }
+  }
+  return chain;
+}
+
+function MultiLegPanel({ defaultOrigin, savedDests }: { defaultOrigin: string; savedDests: string[] }) {
+  const today = useMemo(() => {
+    const d = new Date(); d.setDate(d.getDate() + 30);
+    return d.toISOString().slice(0, 10);
+  }, []);
+
+  const initialLegs = useMemo<Leg[]>(() => {
+    const chain = [defaultOrigin, ...savedDests];
+    const legs: Leg[] = [];
+    for (let i = 0; i < Math.max(1, chain.length - 1); i++) {
+      legs.push({
+        id: `leg-${i}`,
+        from: chain[i] || defaultOrigin,
+        to: chain[i + 1] || "GOI",
+        date: today,
+      });
+    }
+    return legs;
+  }, [defaultOrigin, savedDests.join(","), today]);
+
+  const [legs, setLegs] = useState<Leg[]>(initialLegs);
+  const [results, setResults] = useState<Record<string, { flights: any[]; trains: any[]; loading: boolean }>>({});
+
+  useEffect(() => { setLegs(initialLegs); }, [initialLegs]);
+
+  function updateLeg(id: string, patch: Partial<Leg>) {
+    setLegs((arr) => arr.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  }
+  function addLeg() {
+    const last = legs[legs.length - 1];
+    setLegs((arr) => [...arr, { id: `leg-${Date.now()}`, from: last?.to || "DEL", to: "GOI", date: last?.date || today }]);
+  }
+  function removeLeg(id: string) {
+    setLegs((arr) => (arr.length <= 1 ? arr : arr.filter((l) => l.id !== id)));
+  }
+
+  async function searchAll() {
+    const next: typeof results = { ...results };
+    legs.forEach((l) => (next[l.id] = { flights: [], trains: [], loading: true }));
+    setResults(next);
+
+    await Promise.all(legs.map(async (l) => {
+      const [flightsRes, trainsRes] = await Promise.all([
+        api.flexSearch({ origin: l.from, destination: l.to, date: l.date, flex_days: 1, travelers: 1 }).catch(() => ({ results: [] })),
+        api.trains({ origin: IATA_TO_CITY_NAME[l.from] || l.from, destination: IATA_TO_CITY_NAME[l.to] || l.to, travelers: 1 }).catch(() => ({ results: [] })),
+      ]);
+      const flights = (flightsRes as any).results?.flatMap((d: any) => d.top || []).slice(0, 3) || [];
+      const trains = ((trainsRes as any).results || []).slice(0, 3);
+      setResults((cur) => ({ ...cur, [l.id]: { flights, trains, loading: false } }));
+    }));
+  }
+
+  const totalCheapest = Object.values(results).reduce((s, r) => {
+    const f = r.flights[0]?.price_inr;
+    const t = r.trains[0]?.price_inr;
+    const best = [f, t].filter(Boolean).sort((a: number, b: number) => a - b)[0];
+    return s + (best || 0);
+  }, 0);
+
+  return (
+    <section className="mx-auto max-w-7xl px-4 pb-10">
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-7">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 text-brand" />
+            <h3 className="font-display font-bold text-foreground">Multi-city trip · connecting flights & trains</h3>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={addLeg} className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary">
+              <Plus className="h-3 w-3" /> Add leg
+            </button>
+            <button onClick={searchAll} className="inline-flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold text-background hover:opacity-90">
+              <Sparkles className="h-3 w-3" /> Search all
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {legs.map((leg, i) => {
+            const r = results[leg.id];
+            return (
+              <div key={leg.id} className="rounded-xl border border-border bg-background p-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-full bg-secondary px-2 py-0.5 font-bold text-foreground">Leg {i + 1}</span>
+                  <select value={leg.from} onChange={(e) => updateLeg(leg.id, { from: e.target.value })} className="rounded-md border border-input bg-background px-2 py-1">
+                    {ORIGIN_CITIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                    {!ORIGIN_CITIES.some((c) => c.code === leg.from) && <option value={leg.from}>{leg.from}</option>}
+                  </select>
+                  <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                  <input
+                    value={leg.to}
+                    onChange={(e) => updateLeg(leg.id, { to: e.target.value.toUpperCase().slice(0, 3) })}
+                    className="w-20 rounded-md border border-input bg-background px-2 py-1 font-mono uppercase"
+                    placeholder="IATA"
+                    maxLength={3}
+                  />
+                  <input type="date" value={leg.date} onChange={(e) => updateLeg(leg.id, { date: e.target.value })} className="rounded-md border border-input bg-background px-2 py-1" />
+                  {legs.length > 1 && (
+                    <button onClick={() => removeLeg(leg.id)} className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-destructive">
+                      <XIcon className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                {r && (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div className="rounded-lg border border-border bg-secondary/30 p-2">
+                      <div className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        <Plane className="h-3 w-3" /> Flights {r.loading && <Loader2 className="h-3 w-3 animate-spin" />}
+                      </div>
+                      {r.flights.length === 0 && !r.loading && <div className="text-xs text-muted-foreground">No live offer.</div>}
+                      {r.flights.map((f: any) => (
+                        <div key={f.id} className="flex items-center justify-between border-t border-border py-1 text-xs">
+                          <span>{f.airline} {f.flight_number} · {f.stops}stop</span>
+                          <b className="text-foreground">₹{f.price_inr?.toLocaleString("en-IN")}</b>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="rounded-lg border border-border bg-secondary/30 p-2">
+                      <div className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        <Train className="h-3 w-3" /> Trains {r.loading && <Loader2 className="h-3 w-3 animate-spin" />}
+                      </div>
+                      {r.trains.length === 0 && !r.loading && <div className="text-xs text-muted-foreground">No daily service on file.</div>}
+                      {r.trains.map((t: any) => (
+                        <div key={t.train_no} className="flex items-center justify-between border-t border-border py-1 text-xs">
+                          <span>{t.train_no} · {t.name} · {t.best_class}</span>
+                          <b className="text-foreground">₹{t.price_inr?.toLocaleString("en-IN")}</b>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {totalCheapest > 0 && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+            <b>Cheapest connecting total (1 traveler):</b>{" "}
+            <span className="font-display text-lg font-bold">₹{totalCheapest.toLocaleString("en-IN")}</span>
+            <span className="ml-2 text-xs text-emerald-900/70">summed across {legs.length} leg{legs.length > 1 ? "s" : ""} · picks whichever of flight/train is cheaper per leg</span>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 
