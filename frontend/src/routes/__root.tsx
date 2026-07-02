@@ -13,6 +13,7 @@ import { Menu, X, Compass, ArrowUpRight } from "lucide-react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AiChatLauncher } from "../components/AiChat";
+import { SavedTripsChip } from "../components/SavedTripsChip";
 
 const NAV = [
   { to: "/dream",    label: "Dream",    dot: "bg-pink-500" },
