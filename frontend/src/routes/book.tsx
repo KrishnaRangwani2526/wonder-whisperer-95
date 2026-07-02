@@ -1,13 +1,41 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Plane, Train, Hotel, ExternalLink, Save, User, Check, Star, Sparkles, Loader2, Calendar, TrendingDown } from "lucide-react";
+import { Plane, Train, Hotel, ExternalLink, Save, User, Check, Star, Sparkles, Loader2, Calendar, TrendingDown, MapPin, Plus, X as XIcon, ArrowRight } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
 import { api } from "@/lib/api";
 import { PageHero } from "@/components/PageHero";
 import { FlexPriceLine } from "@/components/charts";
-
+import { useTrip } from "@/lib/tripStore";
 
 const PROFILE_KEY = "wc.travelerProfile";
+
+// Common Indian origin cities → IATA
+const ORIGIN_CITIES: { code: string; label: string }[] = [
+  { code: "DEL", label: "Delhi (DEL)" },
+  { code: "BOM", label: "Mumbai (BOM)" },
+  { code: "BLR", label: "Bangalore (BLR)" },
+  { code: "MAA", label: "Chennai (MAA)" },
+  { code: "CCU", label: "Kolkata (CCU)" },
+  { code: "HYD", label: "Hyderabad (HYD)" },
+  { code: "PNQ", label: "Pune (PNQ)" },
+  { code: "AMD", label: "Ahmedabad (AMD)" },
+  { code: "COK", label: "Kochi (COK)" },
+  { code: "JAI", label: "Jaipur (JAI)" },
+  { code: "LKO", label: "Lucknow (LKO)" },
+  { code: "IXC", label: "Chandigarh (IXC)" },
+  { code: "GAU", label: "Guwahati (GAU)" },
+  { code: "BBI", label: "Bhubaneswar (BBI)" },
+];
+
+const IATA_TO_CITY_NAME: Record<string, string> = {
+  DEL: "delhi", BOM: "mumbai", BLR: "bangalore", MAA: "chennai", CCU: "kolkata",
+  HYD: "hyderabad", PNQ: "pune", AMD: "ahmedabad", COK: "kochi", JAI: "jaipur",
+  LKO: "lucknow", IXC: "chandigarh", GAU: "guwahati", BBI: "bhubaneswar",
+  GOI: "goa", ATQ: "amritsar", CDG: "chandigarh", IXL: "leh", SXR: "srinagar",
+  VNS: "varanasi", AGR: "agra", UDR: "udaipur", JSA: "jaisalmer", DED: "dehradun",
+  TVC: "trivandrum",
+};
+
 type Tab = "flights" | "trains" | "hotels";
 
 interface FlightOption {
