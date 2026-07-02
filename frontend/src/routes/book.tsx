@@ -251,6 +251,7 @@ function BookPage() {
         </div>
       </section>
 
+      <MultiLegPanel defaultOrigin={origin} savedDests={savedDestChain(trip)} />
       <FlexSearchPanel />
 
       <section className="mx-auto max-w-7xl px-4 pb-12">
