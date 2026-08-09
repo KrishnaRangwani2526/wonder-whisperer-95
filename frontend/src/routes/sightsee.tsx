@@ -57,7 +57,7 @@ function SightseePage() {
             <Link
               key={d.id}
               to="/plan"
-              search={{ dest: d.id }}
+              search={{ dest: d.id, name: d.name }}
               className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition hover:-translate-y-0.5 hover:shadow-card"
             >
               <div className="relative aspect-[4/5] overflow-hidden">

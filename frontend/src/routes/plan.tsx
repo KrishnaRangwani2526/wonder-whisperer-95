@@ -72,8 +72,8 @@ function PlanPage() {
       travelers,
       style,
       budget_inr: budget > 0 ? budget : undefined,
-      likes: likes.split(",").map((s) => s.trim()).filter(Boolean),
-      dislikes: dislikes.split(",").map((s) => s.trim()).filter(Boolean),
+      likes: likes.split(",").map((s: string) => s.trim()).filter(Boolean),
+      dislikes: dislikes.split(",").map((s: string) => s.trim()).filter(Boolean),
       include_flight: includeFlight,
     });
   }
