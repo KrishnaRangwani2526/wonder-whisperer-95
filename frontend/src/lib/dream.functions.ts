@@ -52,7 +52,7 @@ export interface DreamResultItem {
 export const dreamDestinations = createServerFn({ method: "POST" })
   .inputValidator((d: DreamRequest) => DreamSchema.parse(d))
   .handler(async ({ data }) => {
-    const matches = recommendDestinations(data, 8);
+    const matches = recommendDestinations(data, 60);
     const travelers = data.travelers ?? 2;
     const days = data.duration_days ?? 5;
     const style: CostStyle = data.style ?? "mid";
