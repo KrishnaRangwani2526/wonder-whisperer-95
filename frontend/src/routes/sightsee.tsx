@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { DESTINATIONS } from "@/data/destinations";
+import { DESTINATIONS, INTEREST_LABELS } from "@/data/destinations";
 import { Camera, Search, ArrowRight } from "lucide-react";
 import { PageHero } from "@/components/PageHero";
 
