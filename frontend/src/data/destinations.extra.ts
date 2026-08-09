@@ -37,9 +37,9 @@ const mk = (s: Seed): Destination => ({
   cost_per_day_inr: s.cost_per_day_inr,
   nearest_airport_iata: s.nearest_airport_iata,
   nearest_railhead: s.nearest_railhead ?? "—",
-  hero_image: `https://source.unsplash.com/featured/1200x700/?${encodeURIComponent(
-    `${s.name} ${s.country ?? "India"} travel`,
-  )}`,
+  hero_image: `https://loremflickr.com/1200/700/${encodeURIComponent(
+    `${s.name},${s.country ?? "India"},travel`,
+  )}?lock=${s.id.length * 7 + s.name.length}`,
   highlights: s.highlights,
   famous_food: s.famous_food,
   lat: s.lat,
