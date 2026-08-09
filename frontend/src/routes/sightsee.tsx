@@ -18,16 +18,22 @@ export const Route = createFileRoute("/sightsee")({
 
 function SightseePage() {
   const [q, setQ] = useState("");
+  const [scope, setScope] = useState<"all" | "india" | "world">("all");
+  const [interest, setInterest] = useState<string>("all");
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
-    if (!term) return DESTINATIONS;
-    return DESTINATIONS.filter(
-      (d) =>
+    return DESTINATIONS.filter((d) => {
+      if (scope === "india" && d.region === "international") return false;
+      if (scope === "world" && d.region !== "international") return false;
+      if (interest !== "all" && !d.interests.includes(interest as never)) return false;
+      if (!term) return true;
+      return (
         d.name.toLowerCase().includes(term) ||
         d.state.toLowerCase().includes(term) ||
-        d.tagline.toLowerCase().includes(term),
-    );
-  }, [q]);
+        d.tagline.toLowerCase().includes(term)
+      );
+    });
+  }, [q, scope, interest]);
 
   return (
     <div>
