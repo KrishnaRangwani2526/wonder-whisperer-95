@@ -54,7 +54,29 @@ function SightseePage() {
             className="w-full rounded-full border border-border bg-card py-3 pl-10 pr-4 text-sm shadow-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
           />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{filtered.length} destinations</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(["all", "india", "world"] as const).map((s) => (
+            <button
+              key={s}
+              onClick={() => setScope(s)}
+              className={`rounded-full border px-3 py-1 text-xs capitalize transition ${scope === s ? "border-brand bg-brand/10 text-brand" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+            >
+              {s === "all" ? "Everywhere" : s === "india" ? "India" : "International"}
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {["all", ...Object.keys(INTEREST_LABELS)].map((i) => (
+            <button
+              key={i}
+              onClick={() => setInterest(i)}
+              className={`rounded-full border px-3 py-1 text-xs transition ${interest === i ? "border-brand bg-brand/10 text-brand" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+            >
+              {i === "all" ? "All vibes" : INTEREST_LABELS[i as keyof typeof INTEREST_LABELS]}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">{filtered.length} destinations</p>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-6 pb-16">
