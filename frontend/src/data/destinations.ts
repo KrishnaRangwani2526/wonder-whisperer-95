@@ -2,6 +2,8 @@
 // All numbers are reasonable approximations curated for the demo.
 // Costs are INR per person per day at "mid" travel style.
 
+import { EXTRA_DESTINATIONS } from "./destinations.extra";
+
 export type Interest =
   | "mountains"
   | "beach"
@@ -40,7 +42,7 @@ export interface Destination {
   approx_train_inr_from_del: number;
 }
 
-export const DESTINATIONS: Destination[] = [
+const BASE_DESTINATIONS: Destination[] = [
   {
     id: "manali",
     name: "Manali",
@@ -462,6 +464,8 @@ export const DESTINATIONS: Destination[] = [
     approx_train_inr_from_del: 1200,
   },
 ];
+
+export const DESTINATIONS: Destination[] = [...BASE_DESTINATIONS, ...EXTRA_DESTINATIONS];
 
 export const INTEREST_LABELS: Record<Interest, string> = {
   mountains: "Mountains",
