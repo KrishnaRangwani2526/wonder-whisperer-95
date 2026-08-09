@@ -20,7 +20,8 @@ export interface Destination {
   id: string;
   name: string;
   state: string;
-  region: "north" | "south" | "east" | "west" | "central" | "northeast";
+  region: "north" | "south" | "east" | "west" | "central" | "northeast" | "international";
+  country?: string;
   tagline: string;
   interests: Interest[];
   best_seasons: Season[];
