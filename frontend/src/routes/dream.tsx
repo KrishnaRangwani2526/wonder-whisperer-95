@@ -277,7 +277,7 @@ function Results({ results }: { results: DreamResultItem[] }) {
   function pickAndPlan(r: DreamResultItem) {
     patchTrip({ selectedDestination: { id: r.id.startsWith("ai-") ? undefined : r.id, name: r.name, state: r.state } });
     if (r.id.startsWith("ai-")) navigate({ to: "/plan", search: { dest: undefined, name: r.name } as any });
-    else navigate({ to: "/plan", search: { dest: r.id } });
+    else navigate({ to: "/plan", search: { dest: r.id, name: r.name } });
   }
 
   function askAi(r: DreamResultItem) {

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { DESTINATIONS } from "@/data/destinations";
+import { DESTINATIONS, INTEREST_LABELS } from "@/data/destinations";
 import { Camera, Search, ArrowRight } from "lucide-react";
 import { PageHero } from "@/components/PageHero";
 
@@ -18,16 +18,22 @@ export const Route = createFileRoute("/sightsee")({
 
 function SightseePage() {
   const [q, setQ] = useState("");
+  const [scope, setScope] = useState<"all" | "india" | "world">("all");
+  const [interest, setInterest] = useState<string>("all");
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
-    if (!term) return DESTINATIONS;
-    return DESTINATIONS.filter(
-      (d) =>
+    return DESTINATIONS.filter((d) => {
+      if (scope === "india" && d.region === "international") return false;
+      if (scope === "world" && d.region !== "international") return false;
+      if (interest !== "all" && !d.interests.includes(interest as never)) return false;
+      if (!term) return true;
+      return (
         d.name.toLowerCase().includes(term) ||
         d.state.toLowerCase().includes(term) ||
-        d.tagline.toLowerCase().includes(term),
-    );
-  }, [q]);
+        d.tagline.toLowerCase().includes(term)
+      );
+    });
+  }, [q, scope, interest]);
 
   return (
     <div>
@@ -48,7 +54,29 @@ function SightseePage() {
             className="w-full rounded-full border border-border bg-card py-3 pl-10 pr-4 text-sm shadow-soft focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
           />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{filtered.length} destinations</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(["all", "india", "world"] as const).map((s) => (
+            <button
+              key={s}
+              onClick={() => setScope(s)}
+              className={`rounded-full border px-3 py-1 text-xs capitalize transition ${scope === s ? "border-brand bg-brand/10 text-brand" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+            >
+              {s === "all" ? "Everywhere" : s === "india" ? "India" : "International"}
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {["all", ...Object.keys(INTEREST_LABELS)].map((i) => (
+            <button
+              key={i}
+              onClick={() => setInterest(i)}
+              className={`rounded-full border px-3 py-1 text-xs transition ${interest === i ? "border-brand bg-brand/10 text-brand" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+            >
+              {i === "all" ? "All vibes" : INTEREST_LABELS[i as keyof typeof INTEREST_LABELS]}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">{filtered.length} destinations</p>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-6 pb-16">
@@ -57,7 +85,7 @@ function SightseePage() {
             <Link
               key={d.id}
               to="/plan"
-              search={{ dest: d.id }}
+              search={{ dest: d.id, name: d.name }}
               className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition hover:-translate-y-0.5 hover:shadow-card"
             >
               <div className="relative aspect-[4/5] overflow-hidden">

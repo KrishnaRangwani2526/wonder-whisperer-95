@@ -6,5 +6,8 @@
     "build": "npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build && rm -rf dist && cp -r frontend/dist dist",
     "build:dev": "npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build:dev && rm -rf dist && cp -r frontend/dist dist",
     "preview": "npm --prefix frontend run preview"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.112.2"
   }
 }
