@@ -136,27 +136,18 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function SiteHeader() {
   const [open, setOpen] = useState(false);
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const { user, displayName } = useAuth();
 
   useEffect(() => {
-    const saved = localStorage.getItem("wc.user");
-    if (saved) setUser(JSON.parse(saved));
-
     document.documentElement.classList.remove("dark");
     document.documentElement.style.colorScheme = "light";
     localStorage.setItem("wc.theme", "light");
   }, []);
 
-  const login = () => {
-    const mock = { name: "Traveler", email: "hello@wanderwise.ai" };
-    setUser(mock);
-    localStorage.setItem("wc.user", JSON.stringify(mock));
+  const logout = () => {
+    void signOut();
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem("wc.user");
-  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
