@@ -14,6 +14,9 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AiChatLauncher } from "../components/AiChat";
 import { SavedTripsChip } from "../components/SavedTripsChip";
+import { useAuth, signOut } from "../hooks/useAuth";
+import { TripSync } from "../components/TripSync";
+
 
 const NAV = [
   { to: "/dream",    label: "Dream",    dot: "bg-pink-500" },
@@ -136,27 +139,18 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function SiteHeader() {
   const [open, setOpen] = useState(false);
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const { user, displayName } = useAuth();
 
   useEffect(() => {
-    const saved = localStorage.getItem("wc.user");
-    if (saved) setUser(JSON.parse(saved));
-
     document.documentElement.classList.remove("dark");
     document.documentElement.style.colorScheme = "light";
     localStorage.setItem("wc.theme", "light");
   }, []);
 
-  const login = () => {
-    const mock = { name: "Traveler", email: "hello@wanderwise.ai" };
-    setUser(mock);
-    localStorage.setItem("wc.user", JSON.stringify(mock));
+  const logout = () => {
+    void signOut();
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem("wc.user");
-  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
@@ -191,21 +185,22 @@ function SiteHeader() {
           {user ? (
             <div className="flex items-center gap-3">
               <div className="flex flex-col items-end">
-                <span className="text-xs font-bold text-foreground">{user.name}</span>
+                <span className="text-xs font-bold text-foreground">{displayName}</span>
                 <button onClick={logout} className="text-[10px] font-semibold text-muted-foreground hover:text-foreground">Logout</button>
               </div>
               <div className="h-8 w-8 rounded-full bg-brand text-background grid place-items-center font-bold text-xs shadow-soft">
-                {user.name[0]}
+                {displayName[0]?.toUpperCase()}
               </div>
             </div>
           ) : (
-            <button
-              onClick={login}
+            <Link
+              to="/auth"
               className="text-sm font-semibold text-foreground/80 hover:text-foreground"
             >
               Log in
-            </button>
+            </Link>
           )}
+
           <Link
             to="/dream"
             className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-[12.5px] font-semibold text-background transition hover:opacity-90"
@@ -243,6 +238,27 @@ function SiteHeader() {
               </li>
             ))}
             <li className="pt-2">
+              {user ? (
+                <button
+                  onClick={() => {
+                    logout();
+                    setOpen(false);
+                  }}
+                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground/80 hover:bg-secondary"
+                >
+                  Log out ({displayName})
+                </button>
+              ) : (
+                <Link
+                  to="/auth"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-foreground/80 hover:bg-secondary"
+                >
+                  Log in / Sign up
+                </Link>
+              )}
+            </li>
+            <li className="pt-1">
               <Link
                 to="/dream"
                 onClick={() => setOpen(false)}
@@ -251,6 +267,7 @@ function SiteHeader() {
                 Start planning <ArrowUpRight className="h-4 w-4" />
               </Link>
             </li>
+
           </ul>
         </nav>
       )}
@@ -317,6 +334,8 @@ function RootComponent() {
         <SiteFooter />
         <AiChatLauncher />
         <SavedTripsChip />
+        <TripSync />
+
       </div>
     </QueryClientProvider>
   );
