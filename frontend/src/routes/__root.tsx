@@ -182,21 +182,22 @@ function SiteHeader() {
           {user ? (
             <div className="flex items-center gap-3">
               <div className="flex flex-col items-end">
-                <span className="text-xs font-bold text-foreground">{user.name}</span>
+                <span className="text-xs font-bold text-foreground">{displayName}</span>
                 <button onClick={logout} className="text-[10px] font-semibold text-muted-foreground hover:text-foreground">Logout</button>
               </div>
               <div className="h-8 w-8 rounded-full bg-brand text-background grid place-items-center font-bold text-xs shadow-soft">
-                {user.name[0]}
+                {displayName[0]?.toUpperCase()}
               </div>
             </div>
           ) : (
-            <button
-              onClick={login}
+            <Link
+              to="/auth"
               className="text-sm font-semibold text-foreground/80 hover:text-foreground"
             >
               Log in
-            </button>
+            </Link>
           )}
+
           <Link
             to="/dream"
             className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-[12.5px] font-semibold text-background transition hover:opacity-90"
