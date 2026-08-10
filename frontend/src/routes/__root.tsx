@@ -14,6 +14,9 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AiChatLauncher } from "../components/AiChat";
 import { SavedTripsChip } from "../components/SavedTripsChip";
+import { useAuth, signOut } from "../hooks/useAuth";
+import { TripSync } from "../components/TripSync";
+
 
 const NAV = [
   { to: "/dream",    label: "Dream",    dot: "bg-pink-500" },
