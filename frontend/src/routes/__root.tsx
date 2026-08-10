@@ -334,6 +334,8 @@ function RootComponent() {
         <SiteFooter />
         <AiChatLauncher />
         <SavedTripsChip />
+        <TripSync />
+
       </div>
     </QueryClientProvider>
   );
