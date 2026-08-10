@@ -238,6 +238,27 @@ function SiteHeader() {
               </li>
             ))}
             <li className="pt-2">
+              {user ? (
+                <button
+                  onClick={() => {
+                    logout();
+                    setOpen(false);
+                  }}
+                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground/80 hover:bg-secondary"
+                >
+                  Log out ({displayName})
+                </button>
+              ) : (
+                <Link
+                  to="/auth"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-foreground/80 hover:bg-secondary"
+                >
+                  Log in / Sign up
+                </Link>
+              )}
+            </li>
+            <li className="pt-1">
               <Link
                 to="/dream"
                 onClick={() => setOpen(false)}
@@ -246,6 +267,7 @@ function SiteHeader() {
                 Start planning <ArrowUpRight className="h-4 w-4" />
               </Link>
             </li>
+
           </ul>
         </nav>
       )}
