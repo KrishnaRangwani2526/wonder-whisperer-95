@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { Sliders, ArrowRight, MessageSquare, Plus, Trash2, Save, Wallet } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Sliders, ArrowRight, MessageSquare, Plus, Trash2, Save, Wallet, GripVertical } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
 import { PageHero } from "@/components/PageHero";
 import { useTrip, patchTrip } from "@/lib/tripStore";
@@ -52,6 +52,46 @@ function OptimizePage() {
   const [rows, setRows] = useState<Row[]>(() => trip.optimizedItinerary?.rows || buildRowsFromItinerary(chosen, destName, initialDays));
   const [budget, setBudget] = useState<number>(initialBudget);
   const [travelers, setTravelers] = useState<number>(chosen?.query?.travelers || 2);
+  const dragItem = useRef<{ kind: "row" | "pool"; id: string; label?: string; cost?: number } | null>(null);
+
+  // Places you can drag into any day: itinerary POIs, map picks, and city highlights.
+  const pool = useMemo(() => {
+    const dest = DESTINATIONS.find((d) => d.id === initialDest);
+    const names = new Set<string>();
+    const add = (n?: string) => { if (n && n.trim()) names.add(n.trim()); };
+    (chosen?.pois || []).forEach((p: any) => add(p?.name || p));
+    (trip.savedTrips || []).forEach((s) => (s.itinerary?.pois || []).forEach((p: any) => add(p?.name || p)));
+    (dest?.highlights || []).forEach(add);
+    (dest?.famous_food || []).forEach((f: string) => add(`Eat: ${f}`));
+    const placed = new Set(rows.map((r) => r.place));
+    return [...names].filter((n) => !placed.has(n)).slice(0, 40);
+  }, [initialDest, chosen, trip.savedTrips, rows]);
+
+  function moveTo(targetDay: number, beforeId?: string) {
+    const item = dragItem.current;
+    if (!item) return;
+    setRows((rs) => {
+      let list = [...rs];
+      let moving: Row;
+      if (item.kind === "row") {
+        const idx = list.findIndex((r) => r.id === item.id);
+        if (idx < 0) return rs;
+        moving = { ...list[idx], day: targetDay };
+        list.splice(idx, 1);
+      } else {
+        moving = { id: `p${Date.now()}`, day: targetDay, time: "AM", place: item.label || "New stop", note: "", cost: item.cost ?? 800 };
+      }
+      const at = beforeId ? list.findIndex((r) => r.id === beforeId) : -1;
+      if (at >= 0) list.splice(at, 0, moving);
+      else {
+        const lastOfDay = list.map((r) => r.day).lastIndexOf(targetDay);
+        list.splice(lastOfDay >= 0 ? lastOfDay + 1 : list.length, 0, moving);
+      }
+      return list;
+    });
+    dragItem.current = null;
+  }
+
 
   useEffect(() => {
     patchTrip({ optimizedItinerary: { rows, budget, travelers, destName } });
@@ -135,11 +175,17 @@ function OptimizePage() {
             </div>
 
             {/* Day tables */}
+            <p className="mb-2 text-[11px] text-muted-foreground">Drag the ⠿ handle to reorder or move a stop to another day — or drag a place from the list on the right.</p>
             <div className="space-y-4">
               {Object.entries(byDay).sort((a, b) => Number(a[0]) - Number(b[0])).map(([day, dayRows]) => {
                 const dayTotal = dayRows.reduce((s, r) => s + (Number(r.cost) || 0), 0);
                 return (
-                  <div key={day} className="overflow-hidden rounded-xl border border-border">
+                  <div
+                    key={day}
+                    className="overflow-hidden rounded-xl border border-border"
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => { e.preventDefault(); moveTo(Number(day)); }}
+                  >
                     <div className="flex items-center justify-between bg-secondary/40 px-3 py-2">
                       <span className="text-sm font-bold text-foreground">Day {day}</span>
                       <span className="text-xs text-muted-foreground">₹{dayTotal.toLocaleString("en-IN")}</span>
@@ -147,7 +193,17 @@ function OptimizePage() {
                     <table className="w-full text-xs">
                       <tbody className="divide-y divide-border">
                         {dayRows.map((r) => (
-                          <tr key={r.id} className="hover:bg-secondary/30">
+                          <tr
+                            key={r.id}
+                            className="hover:bg-secondary/30"
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => { e.preventDefault(); e.stopPropagation(); moveTo(Number(day), r.id); }}
+                          >
+                            <td className="w-6 cursor-grab px-1 text-muted-foreground active:cursor-grabbing"
+                                draggable
+                                onDragStart={() => { dragItem.current = { kind: "row", id: r.id }; }}>
+                              <GripVertical className="h-3.5 w-3.5" />
+                            </td>
                             <td className="w-14 px-2 py-1.5">
                               <select value={r.time} onChange={(e) => updateRow(r.id, { time: e.target.value })} className={inp}>
                                 <option>AM</option><option>PM</option><option>Eve</option>
@@ -171,6 +227,7 @@ function OptimizePage() {
               })}
             </div>
 
+
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Link to="/sightsee" search={{} as any} onClick={saveAndSendToBook} className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-4 py-2 text-sm font-semibold hover:bg-secondary"><Save className="h-4 w-4" /> Save to Sightsee</Link>
               <Link to="/book" onClick={saveAndSendToBook} className="inline-flex items-center gap-1 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background hover:opacity-90">Book this trip <ArrowRight className="h-4 w-4" /></Link>
@@ -179,6 +236,25 @@ function OptimizePage() {
 
           {/* Side AI budget chat */}
           <aside className="space-y-3">
+            {pool.length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+                <h3 className="font-display text-sm font-bold text-foreground">Places to add</h3>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">Drag any of these onto a day (or a specific row) on the left.</p>
+                <div className="mt-2 flex max-h-72 flex-wrap gap-1.5 overflow-y-auto">
+                  {pool.map((p) => (
+                    <span
+                      key={p}
+                      draggable
+                      onDragStart={() => { dragItem.current = { kind: "pool", id: p, label: p, cost: p.startsWith("Eat:") ? 400 : 800 }; }}
+                      className="cursor-grab rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/40 active:cursor-grabbing"
+                    >
+                      {p}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5">
               <div className="mb-2 flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-indigo-600" />

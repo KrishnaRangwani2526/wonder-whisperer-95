@@ -21,4 +21,9 @@ trap 'echo "[dev] stopping backend $BACKEND_PID"; kill $BACKEND_PID 2>/dev/null 
 
 # --- Vite frontend (foreground, forwards CLI args like --port 8080) ---------
 cd "$ROOT/frontend"
+# self-heal: reinstall deps if node_modules was wiped
+if [ ! -x "node_modules/.bin/vite" ]; then
+  echo "[dev] installing frontend dependencies…"
+  (command -v bun >/dev/null && bun install) || npm install --no-audit --no-fund
+fi
 exec npm run dev -- "$@"

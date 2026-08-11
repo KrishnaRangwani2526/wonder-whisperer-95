@@ -273,6 +273,23 @@ function Badge({ children }: { children: React.ReactNode }) {
   return <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-background">{children}</span>;
 }
 
+function BookLink({ href, children, primary }: { href: string; children: React.ReactNode; primary?: boolean }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+        primary
+          ? "bg-foreground text-background hover:opacity-90"
+          : "border border-border bg-background text-foreground hover:bg-secondary"
+      }`}
+    >
+      {children} <ExternalLink className="h-3 w-3" />
+    </a>
+  );
+}
+
 function FlightRow({ f, best }: { f: FlightOption; best: boolean }) {
   return (
     <div className={`rounded-2xl border p-4 transition ${best ? "border-foreground/30 bg-brand-soft" : "border-border bg-background hover:border-foreground/20"}`}>
@@ -293,12 +310,14 @@ function FlightRow({ f, best }: { f: FlightOption; best: boolean }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <div>Baggage {f.baggage} · {f.refundable ? "Refundable" : "Non-refundable"}</div>
-        <div className="flex gap-2">
-          <a href={f.external_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold text-background hover:opacity-90">
-            One-tap book <ExternalLink className="h-3 w-3" />
-          </a>
+        <div className="flex flex-wrap gap-2">
+          <BookLink href={f.external_url} primary>One-tap book</BookLink>
+          <BookLink href={`https://www.google.com/travel/flights?q=Flights%20from%20${f.from}%20to%20${f.to}`}>Google Flights</BookLink>
+          <BookLink href={`https://www.makemytrip.com/flight/search?itinerary=${f.from}-${f.to}&tripType=O&paxType=A-1`}>MakeMyTrip</BookLink>
+          <BookLink href={`https://www.skyscanner.co.in/transport/flights/${f.from.toLowerCase()}/${f.to.toLowerCase()}/`}>Skyscanner</BookLink>
         </div>
       </div>
+
     </div>
   );
 }
@@ -319,14 +338,15 @@ function TrainRow({ t, best }: { t: TrainOption; best: boolean }) {
         <div className="text-center text-xs text-muted-foreground">{Math.floor(t.duration_min / 60)}h {t.duration_min % 60}m · {t.availability}</div>
         <div className="text-right"><div className="font-bold text-foreground">{t.arrive}</div><div className="text-xs text-muted-foreground">{t.to}</div></div>
       </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <a href={t.external_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold text-background hover:opacity-90">
-          Book on IRCTC <ExternalLink className="h-3 w-3" />
-        </a>
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <BookLink href={t.external_url || "https://www.irctc.co.in/nget/train-search"} primary>Book on IRCTC</BookLink>
+        <BookLink href={`https://www.confirmtkt.com/rbooking-train-ticket?trainno=${t.train_no}`}>Seat availability</BookLink>
+        <BookLink href={`https://www.redbus.in/bus-tickets/?fromCityName=${encodeURIComponent(t.from)}&toCityName=${encodeURIComponent(t.to)}`}>Bus on RedBus</BookLink>
       </div>
     </div>
   );
 }
+
 
 function HotelRow({ h, nights, best }: { h: HotelOption; nights: number; best: boolean }) {
   return (
@@ -347,11 +367,11 @@ function HotelRow({ h, nights, best }: { h: HotelOption; nights: number; best: b
           <div className="text-xs text-muted-foreground">₹{(h.price_per_night_inr * nights).toLocaleString("en-IN")} total</div>
         </div>
       </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <a href={h.external_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold text-background hover:opacity-90">
-          Book on Booking.com <ExternalLink className="h-3 w-3" />
-        </a>
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <BookLink href={h.external_url} primary>Book on Booking.com</BookLink>
+        <BookLink href={`https://www.google.com/travel/hotels/${encodeURIComponent(h.area)}`}>Compare on Google</BookLink>
       </div>
+
     </div>
   );
 }
