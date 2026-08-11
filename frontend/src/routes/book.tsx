@@ -350,11 +350,11 @@ function HotelRow({ h, nights, best }: { h: HotelOption; nights: number; best: b
           <div className="text-xs text-muted-foreground">₹{(h.price_per_night_inr * nights).toLocaleString("en-IN")} total</div>
         </div>
       </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <a href={h.external_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold text-background hover:opacity-90">
-          Book on Booking.com <ExternalLink className="h-3 w-3" />
-        </a>
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <BookLink href={h.external_url} primary>Book on Booking.com</BookLink>
+        <BookLink href={`https://www.google.com/travel/hotels/${encodeURIComponent(h.area)}`}>Compare on Google</BookLink>
       </div>
+
     </div>
   );
 }
