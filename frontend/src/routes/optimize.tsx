@@ -236,6 +236,25 @@ function OptimizePage() {
 
           {/* Side AI budget chat */}
           <aside className="space-y-3">
+            {pool.length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+                <h3 className="font-display text-sm font-bold text-foreground">Places to add</h3>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">Drag any of these onto a day (or a specific row) on the left.</p>
+                <div className="mt-2 flex max-h-72 flex-wrap gap-1.5 overflow-y-auto">
+                  {pool.map((p) => (
+                    <span
+                      key={p}
+                      draggable
+                      onDragStart={() => { dragItem.current = { kind: "pool", id: p, label: p, cost: p.startsWith("Eat:") ? 400 : 800 }; }}
+                      className="cursor-grab rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/40 active:cursor-grabbing"
+                    >
+                      {p}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5">
               <div className="mb-2 flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-indigo-600" />
