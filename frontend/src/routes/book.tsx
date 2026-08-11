@@ -293,12 +293,14 @@ function FlightRow({ f, best }: { f: FlightOption; best: boolean }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <div>Baggage {f.baggage} · {f.refundable ? "Refundable" : "Non-refundable"}</div>
-        <div className="flex gap-2">
-          <a href={f.external_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold text-background hover:opacity-90">
-            One-tap book <ExternalLink className="h-3 w-3" />
-          </a>
+        <div className="flex flex-wrap gap-2">
+          <BookLink href={f.external_url} primary>One-tap book</BookLink>
+          <BookLink href={`https://www.google.com/travel/flights?q=Flights%20from%20${f.from}%20to%20${f.to}`}>Google Flights</BookLink>
+          <BookLink href={`https://www.makemytrip.com/flight/search?itinerary=${f.from}-${f.to}&tripType=O&paxType=A-1`}>MakeMyTrip</BookLink>
+          <BookLink href={`https://www.skyscanner.co.in/transport/flights/${f.from.toLowerCase()}/${f.to.toLowerCase()}/`}>Skyscanner</BookLink>
         </div>
       </div>
+
     </div>
   );
 }
