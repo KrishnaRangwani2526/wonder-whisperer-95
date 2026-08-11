@@ -175,11 +175,17 @@ function OptimizePage() {
             </div>
 
             {/* Day tables */}
+            <p className="mb-2 text-[11px] text-muted-foreground">Drag the ⠿ handle to reorder or move a stop to another day — or drag a place from the list on the right.</p>
             <div className="space-y-4">
               {Object.entries(byDay).sort((a, b) => Number(a[0]) - Number(b[0])).map(([day, dayRows]) => {
                 const dayTotal = dayRows.reduce((s, r) => s + (Number(r.cost) || 0), 0);
                 return (
-                  <div key={day} className="overflow-hidden rounded-xl border border-border">
+                  <div
+                    key={day}
+                    className="overflow-hidden rounded-xl border border-border"
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => { e.preventDefault(); moveTo(Number(day)); }}
+                  >
                     <div className="flex items-center justify-between bg-secondary/40 px-3 py-2">
                       <span className="text-sm font-bold text-foreground">Day {day}</span>
                       <span className="text-xs text-muted-foreground">₹{dayTotal.toLocaleString("en-IN")}</span>
@@ -187,7 +193,17 @@ function OptimizePage() {
                     <table className="w-full text-xs">
                       <tbody className="divide-y divide-border">
                         {dayRows.map((r) => (
-                          <tr key={r.id} className="hover:bg-secondary/30">
+                          <tr
+                            key={r.id}
+                            className="hover:bg-secondary/30"
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => { e.preventDefault(); e.stopPropagation(); moveTo(Number(day), r.id); }}
+                          >
+                            <td className="w-6 cursor-grab px-1 text-muted-foreground active:cursor-grabbing"
+                                draggable
+                                onDragStart={() => { dragItem.current = { kind: "row", id: r.id }; }}>
+                              <GripVertical className="h-3.5 w-3.5" />
+                            </td>
                             <td className="w-14 px-2 py-1.5">
                               <select value={r.time} onChange={(e) => updateRow(r.id, { time: e.target.value })} className={inp}>
                                 <option>AM</option><option>PM</option><option>Eve</option>
@@ -210,6 +226,7 @@ function OptimizePage() {
                 );
               })}
             </div>
+
 
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Link to="/sightsee" search={{} as any} onClick={saveAndSendToBook} className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-4 py-2 text-sm font-semibold hover:bg-secondary"><Save className="h-4 w-4" /> Save to Sightsee</Link>
