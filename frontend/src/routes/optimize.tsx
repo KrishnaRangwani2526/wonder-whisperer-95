@@ -51,6 +51,7 @@ function OptimizePage() {
 
   const [rows, setRows] = useState<Row[]>(() => trip.optimizedItinerary?.rows || buildRowsFromItinerary(chosen, destName, initialDays));
   const [budget, setBudget] = useState<number>(initialBudget);
+  const [travelers, setTravelers] = useState<number>(chosen?.query?.travelers || 2);
   const dragItem = useRef<{ kind: "row" | "pool"; id: string; label?: string; cost?: number } | null>(null);
 
   // Places you can drag into any day: itinerary POIs, map picks, and city highlights.
