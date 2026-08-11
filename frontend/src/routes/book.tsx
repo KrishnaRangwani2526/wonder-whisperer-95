@@ -273,6 +273,23 @@ function Badge({ children }: { children: React.ReactNode }) {
   return <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-background">{children}</span>;
 }
 
+function BookLink({ href, children, primary }: { href: string; children: React.ReactNode; primary?: boolean }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+        primary
+          ? "bg-foreground text-background hover:opacity-90"
+          : "border border-border bg-background text-foreground hover:bg-secondary"
+      }`}
+    >
+      {children} <ExternalLink className="h-3 w-3" />
+    </a>
+  );
+}
+
 function FlightRow({ f, best }: { f: FlightOption; best: boolean }) {
   return (
     <div className={`rounded-2xl border p-4 transition ${best ? "border-foreground/30 bg-brand-soft" : "border-border bg-background hover:border-foreground/20"}`}>
