@@ -51,6 +51,7 @@ const SUGGESTIONS = [
 ];
 
 export function AiChatLauncher() {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -65,6 +66,25 @@ export function AiChatLauncher() {
   useEffect(() => {
     setMessages(loadHistory());
   }, []);
+
+  // Pull this user's cloud chat history once they're signed in.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    loadChatHistory(100).then((rows) => {
+      if (cancelled || !rows.length) return;
+      const cloud: Msg[] = rows.map((r) => ({
+        role: r.role,
+        content: r.content,
+        ts: new Date(r.created_at).getTime(),
+      }));
+      setMessages((cur) => (cloud.length >= cur.length ? cloud : cur));
+      saveHistory(cloud);
+    });
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+
 
   useEffect(() => {
     if (open) {
