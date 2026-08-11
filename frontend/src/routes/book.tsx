@@ -321,14 +321,15 @@ function TrainRow({ t, best }: { t: TrainOption; best: boolean }) {
         <div className="text-center text-xs text-muted-foreground">{Math.floor(t.duration_min / 60)}h {t.duration_min % 60}m · {t.availability}</div>
         <div className="text-right"><div className="font-bold text-foreground">{t.arrive}</div><div className="text-xs text-muted-foreground">{t.to}</div></div>
       </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <a href={t.external_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold text-background hover:opacity-90">
-          Book on IRCTC <ExternalLink className="h-3 w-3" />
-        </a>
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <BookLink href={t.external_url || "https://www.irctc.co.in/nget/train-search"} primary>Book on IRCTC</BookLink>
+        <BookLink href={`https://www.confirmtkt.com/rbooking-train-ticket?trainno=${t.train_no}`}>Seat availability</BookLink>
+        <BookLink href={`https://www.redbus.in/bus-tickets/?fromCityName=${encodeURIComponent(t.from)}&toCityName=${encodeURIComponent(t.to)}`}>Bus on RedBus</BookLink>
       </div>
     </div>
   );
 }
+
 
 function HotelRow({ h, nights, best }: { h: HotelOption; nights: number; best: boolean }) {
   return (
