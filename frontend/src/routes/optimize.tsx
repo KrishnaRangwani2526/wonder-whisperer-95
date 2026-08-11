@@ -51,7 +51,46 @@ function OptimizePage() {
 
   const [rows, setRows] = useState<Row[]>(() => trip.optimizedItinerary?.rows || buildRowsFromItinerary(chosen, destName, initialDays));
   const [budget, setBudget] = useState<number>(initialBudget);
-  const [travelers, setTravelers] = useState<number>(chosen?.query?.travelers || 2);
+  const dragItem = useRef<{ kind: "row" | "pool"; id: string; label?: string; cost?: number } | null>(null);
+
+  // Places you can drag into any day: itinerary POIs, map picks, and city highlights.
+  const pool = useMemo(() => {
+    const dest = DESTINATIONS.find((d) => d.id === initialDest);
+    const names = new Set<string>();
+    const add = (n?: string) => { if (n && n.trim()) names.add(n.trim()); };
+    (chosen?.pois || []).forEach((p: any) => add(p?.name || p));
+    (trip.savedTrips || []).forEach((s) => (s.itinerary?.pois || []).forEach((p: any) => add(p?.name || p)));
+    (dest?.highlights || []).forEach(add);
+    (dest?.famous_food || []).forEach((f: string) => add(`Eat: ${f}`));
+    const placed = new Set(rows.map((r) => r.place));
+    return [...names].filter((n) => !placed.has(n)).slice(0, 40);
+  }, [initialDest, chosen, trip.savedTrips, rows]);
+
+  function moveTo(targetDay: number, beforeId?: string) {
+    const item = dragItem.current;
+    if (!item) return;
+    setRows((rs) => {
+      let list = [...rs];
+      let moving: Row;
+      if (item.kind === "row") {
+        const idx = list.findIndex((r) => r.id === item.id);
+        if (idx < 0) return rs;
+        moving = { ...list[idx], day: targetDay };
+        list.splice(idx, 1);
+      } else {
+        moving = { id: `p${Date.now()}`, day: targetDay, time: "AM", place: item.label || "New stop", note: "", cost: item.cost ?? 800 };
+      }
+      const at = beforeId ? list.findIndex((r) => r.id === beforeId) : -1;
+      if (at >= 0) list.splice(at, 0, moving);
+      else {
+        const lastOfDay = list.map((r) => r.day).lastIndexOf(targetDay);
+        list.splice(lastOfDay >= 0 ? lastOfDay + 1 : list.length, 0, moving);
+      }
+      return list;
+    });
+    dragItem.current = null;
+  }
+
 
   useEffect(() => {
     patchTrip({ optimizedItinerary: { rows, budget, travelers, destName } });
