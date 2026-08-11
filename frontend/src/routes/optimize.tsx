@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { Sliders, ArrowRight, MessageSquare, Plus, Trash2, Save, Wallet } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Sliders, ArrowRight, MessageSquare, Plus, Trash2, Save, Wallet, GripVertical } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
 import { PageHero } from "@/components/PageHero";
 import { useTrip, patchTrip } from "@/lib/tripStore";
