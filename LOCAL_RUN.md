@@ -1,12 +1,13 @@
 # Run WanderCompanion locally
 
+The web app now lives at the repository root (no more `frontend/` folder).
+
 ## First install
 
 ```bash
-cd frontend
 npm install
 
-cd ../backend
+cd backend
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 source .venv/bin/activate
@@ -17,32 +18,29 @@ Create `backend/.env` with your own keys only:
 
 ```bash
 GEMINI_API_KEY=your_key_here
+AIRLABS_API_KEY=...
+AVIATIONSTACK_API_KEY=...
+DUFFEL_API_KEY=...
 ```
 
-## Start in two split terminals
+## Start
 
-Terminal 1 — backend:
-
-```bash
-cd backend
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Terminal 2 — frontend:
+Web app only (chat, flights and planning work through the built-in `/api/*` routes):
 
 ```bash
-cd frontend
 npm run dev -- --host 0.0.0.0 --port 8080
 ```
 
-Open `http://localhost:8080` and check `http://localhost:8000/health`.
+Web app + optional Python engine, in one command:
 
-If you need to override the frontend API URL, create `frontend/.env`:
+```bash
+bash scripts/dev.sh --host 0.0.0.0 --port 8080
+```
+
+Open `http://localhost:8080` (and `http://localhost:8000/health` if you started the engine).
+
+To point the app at a different engine URL, create `.env` with:
 
 ```bash
 VITE_API_BASE=http://localhost:8000
 ```
-
-The app now falls back to the in-app offline travel engines if the Python backend
-is unreachable, so the chat drawer should not stay stuck in a loading loop.
