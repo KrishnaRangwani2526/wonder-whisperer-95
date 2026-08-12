@@ -31,7 +31,12 @@ const defaultApiBase =
     : "http://localhost:8000";
 
 export const API_BASE = configuredApiBase || defaultApiBase;
-export const SHOULD_TRY_BACKEND = Boolean(configuredApiBase) || isLocalHost || runningStandaloneFrontend || (!isHostedPreview && !isSandboxPreview);
+// During SSR (no window) there is never a local Python engine reachable from the
+// worker, so never attempt it — that was the main cause of slow/failed responses.
+const isBrowser = typeof window !== "undefined";
+export const SHOULD_TRY_BACKEND =
+  isBrowser &&
+  (Boolean(configuredApiBase) || isLocalHost || runningStandaloneFrontend || (!isHostedPreview && !isSandboxPreview));
 
 const REQUEST_TIMEOUT_MS = 8_000;
 
