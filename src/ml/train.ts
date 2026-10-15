@@ -50,7 +50,7 @@ mkdirSync(OUT, { recursive: true });
   for (let i = 0; i < 4000; i++) {
     const d = pick(DESTINATIONS), pace = pick(paces), kids = r() < 0.3, t = 1 + Math.floor(r() * 6), days = 2 + Math.floor(r() * 10);
     const x = paceFeatures(pace, kids, t, days, d);
-    const label = Math.min(5, Math.max(1, 2 + x[0] * 0.9 - kids * 0.8 - (t - 1) * 0.08 - (days > 6 ? 0.4 : 0) + x[5] * 0.3 + gauss() * 0.35));
+    const label = Math.min(5, Math.max(1, 2 + x[0] * 0.9 - (kids ? 0.8 : 0) - (t - 1) * 0.08 - (days > 6 ? 0.4 : 0) + x[5] * 0.3 + gauss() * 0.35));
     X.push(x); y.push(label);
   }
   const idx = X.map((_, i) => i);
