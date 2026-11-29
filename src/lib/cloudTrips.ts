@@ -48,8 +48,13 @@ export async function loadChatHistory(limit = 50) {
   const { data, error } = await supabase
     .from("chat_messages")
     .select("role,content,created_at")
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: false })
     .limit(limit);
   if (error) return [];
-  return (data ?? []) as Array<{ role: "user" | "assistant"; content: string; created_at: string }>;
+  return ((data ?? []) as Array<{ role: "user" | "assistant"; content: string; created_at: string }>).reverse();
+}
+
+export async function clearChatHistory(userId: string) {
+  const { error } = await supabase.from("chat_messages").delete().eq("user_id", userId);
+  if (error) throw error;
 }

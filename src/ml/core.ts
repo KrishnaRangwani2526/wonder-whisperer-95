@@ -23,6 +23,7 @@ export interface LinearModel {
   metrics: Record<string, number>;
   trained_at: string;
   n_samples: number;
+  training_source?: string;
 }
 
 function standardize(X: number[][]) {

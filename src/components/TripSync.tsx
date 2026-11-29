@@ -5,35 +5,33 @@
  */
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { getTrip, patchTrip, useTrip } from "@/lib/tripStore";
+import { getTrip, patchTrip, switchTripUser, useTrip } from "@/lib/tripStore";
 import { listCloudTrips, upsertCloudTrip, deleteCloudTrip } from "@/lib/cloudTrips";
 
 export function TripSync() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [trip] = useTrip();
   const hydrated = useRef(false);
   const lastPush = useRef<string>("");
+  const activeUserId = useRef<string | null>(null);
 
-  // Pull on sign-in, merging any locally-saved trips upward.
+  // Keep the entire browser trip workspace separate for each account.
   useEffect(() => {
-    if (!user) {
+    if (loading) return;
+    const userId = user?.id ?? null;
+    if (activeUserId.current !== userId) {
+      activeUserId.current = userId;
       hydrated.current = false;
-      return;
+      lastPush.current = "";
+      switchTripUser(userId);
     }
+    if (!userId) return;
+
     let cancelled = false;
     (async () => {
       const cloud = await listCloudTrips();
       const local = getTrip().savedTrips ?? [];
       const cloudIds = new Set(cloud.map((c) => c.id));
-      for (const l of local) {
-        if (!cloudIds.has(l.id)) {
-          try {
-            await upsertCloudTrip(user.id, l.name, l.itinerary, l.id);
-          } catch {
-            /* ignore */
-          }
-        }
-      }
       const merged = [
         ...cloud.map((c) => ({
           id: c.id,
@@ -51,12 +49,12 @@ export function TripSync() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user?.id, loading]);
 
   // Push local changes up.
   useEffect(() => {
-    if (!user || !hydrated.current) return;
-    const saved = trip.savedTrips ?? [];
+    if (loading || !user || !hydrated.current) return;
+    const saved = getTrip().savedTrips ?? trip.savedTrips ?? [];
     const snapshot = JSON.stringify(saved);
     if (snapshot === lastPush.current) return;
     const prev: any[] = JSON.parse(lastPush.current || "[]");
@@ -76,7 +74,7 @@ export function TripSync() {
         if (!saved.find((s) => s.id === p.id)) await deleteCloudTrip(p.id);
       }
     })();
-  }, [trip.savedTrips, user]);
+  }, [trip.savedTrips, user?.id, loading]);
 
   return null;
 }

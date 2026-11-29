@@ -4,7 +4,8 @@
  */
 import { useEffect, useState } from "react";
 
-const KEY = "wc.trip.v1";
+const KEY = "wc.trip.v2";
+let activeTripKey = `${KEY}:guest`;
 
 export interface TripState {
   dreamFilters?: any;
@@ -18,10 +19,10 @@ export interface TripState {
   savedTrips?: Array<{ id: string; name: string; saved_at: number; itinerary: any }>;
 }
 
-function read(): TripState {
+function read(key = activeTripKey): TripState {
   if (typeof window === "undefined") return {};
   try {
-    return JSON.parse(sessionStorage.getItem(KEY) || "{}");
+    return JSON.parse(sessionStorage.getItem(key) || "{}");
   } catch {
     return {};
   }
@@ -30,7 +31,7 @@ function read(): TripState {
 function write(s: TripState) {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(s));
+    sessionStorage.setItem(activeTripKey, JSON.stringify(s));
     window.dispatchEvent(new CustomEvent("wc:trip:update"));
   } catch {
     /* ignore */
@@ -41,9 +42,24 @@ export function getTrip(): TripState {
   return read();
 }
 
+export function tripStorageKey(userId: string | null): string {
+  return userId ? `${KEY}:user:${encodeURIComponent(userId)}` : `${KEY}:guest`;
+}
+
+export function switchTripUser(userId: string | null) {
+  const nextKey = tripStorageKey(userId);
+  if (nextKey === activeTripKey) return;
+  activeTripKey = nextKey;
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("wc:trip:update"));
+}
+
 export function patchTrip(patch: Partial<TripState>) {
   const cur = read();
   write({ ...cur, ...patch });
+}
+
+export function getTripForUser(userId: string | null): TripState {
+  return read(tripStorageKey(userId));
 }
 
 export function useTrip(): [TripState, (p: Partial<TripState>) => void] {

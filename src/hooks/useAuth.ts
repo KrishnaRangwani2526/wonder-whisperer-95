@@ -14,15 +14,24 @@ export function useAuth(): AuthState {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    let receivedAuthEvent = false;
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      receivedAuthEvent = true;
       setSession(s);
       setLoading(false);
     });
-    supabase.auth.getSession().then(({ data }) => {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active || receivedAuthEvent) return;
       setSession(data.session);
       setLoading(false);
+    }).catch(() => {
+      if (active && !receivedAuthEvent) setLoading(false);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const user = session?.user ?? null;
@@ -34,5 +43,5 @@ export function useAuth(): AuthState {
 }
 
 export async function signOut() {
-  await supabase.auth.signOut();
+  return supabase.auth.signOut();
 }

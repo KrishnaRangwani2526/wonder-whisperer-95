@@ -7,17 +7,16 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { chat } from "@/lib/chat.functions";
 import { useAuth } from "@/hooks/useAuth";
-import { logChat, loadChatHistory } from "@/lib/cloudTrips";
+import { clearChatHistory, logChat, loadChatHistory } from "@/lib/cloudTrips";
+import { chatStorageKey } from "@/lib/chatStorage";
 
 type Msg = { role: "user" | "assistant"; content: string; ts: number };
 type AskChatEvent = CustomEvent<{ prompt?: string }>;
 
-const LS_KEY = "wc.chat.v1";
-
-function loadHistory(): Msg[] {
+function loadHistory(userId: string | null): Msg[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = localStorage.getItem(chatStorageKey(userId));
     const parsed = raw ? (JSON.parse(raw) as Msg[]) : [];
     return parsed.filter((msg) => !/AI backend error|Make sure your local engine is running/i.test(msg.content));
   } catch {
@@ -25,9 +24,9 @@ function loadHistory(): Msg[] {
   }
 }
 
-function saveHistory(m: Msg[]) {
+function saveHistory(m: Msg[], userId: string | null) {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(m.slice(-100)));
+    localStorage.setItem(chatStorageKey(userId), JSON.stringify(m.slice(-100)));
   } catch {
     /* ignore */
   }
@@ -36,7 +35,7 @@ function saveHistory(m: Msg[]) {
 /** Public helper: read the most recent user message so other pages
  *  (Dream / Plan / Optimize) can prefill from the chat. */
 export function readLatestUserPrompt(): string {
-  const h = loadHistory();
+  const h = loadHistory(null);
   for (let i = h.length - 1; i >= 0; i--) {
     if (h[i].role === "user") return h[i].content;
   }
@@ -51,7 +50,7 @@ const SUGGESTIONS = [
 ];
 
 export function AiChatLauncher() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -64,12 +63,10 @@ export function AiChatLauncher() {
   };
 
   useEffect(() => {
-    setMessages(loadHistory());
-  }, []);
-
-  // Pull this user's cloud chat history once they're signed in.
-  useEffect(() => {
-    if (!user) return;
+    if (authLoading) return;
+    const userId = user?.id ?? null;
+    setMessages(loadHistory(userId));
+    if (!userId) return;
     let cancelled = false;
     loadChatHistory(100).then((rows) => {
       if (cancelled || !rows.length) return;
@@ -79,10 +76,10 @@ export function AiChatLauncher() {
         ts: new Date(r.created_at).getTime(),
       }));
       setMessages((cur) => (cloud.length >= cur.length ? cloud : cur));
-      saveHistory(cloud);
+      saveHistory(cloud, userId);
     });
     return () => { cancelled = true; };
-  }, [user?.id]);
+  }, [authLoading, user?.id]);
 
 
 
@@ -108,10 +105,10 @@ export function AiChatLauncher() {
 
   async function send(text: string) {
     const trimmed = text.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed || busy || authLoading) return;
     const next: Msg[] = [...messages, { role: "user", content: trimmed, ts: Date.now() }];
     setMessages(next);
-    saveHistory(next);
+    saveHistory(next, user?.id ?? null);
     if (user) void logChat(user.id, "user", trimmed);
     setInput("");
     setBusy(true);
@@ -120,14 +117,14 @@ export function AiChatLauncher() {
       const reply = res.text || "(no reply)";
       const final: Msg[] = [...next, { role: "assistant", content: reply, ts: Date.now() }];
       setMessages(final);
-      saveHistory(final);
+      saveHistory(final, user?.id ?? null);
       if (user) void logChat(user.id, "assistant", reply);
 
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Request failed";
       const final: Msg[] = [...next, { role: "assistant", content: `⚠️ ${msg}`, ts: Date.now() }];
       setMessages(final);
-      saveHistory(final);
+      saveHistory(final, user?.id ?? null);
     } finally {
       setBusy(false);
       inputRef.current?.focus();
@@ -136,7 +133,8 @@ export function AiChatLauncher() {
 
   function clearChat() {
     setMessages([]);
-    saveHistory([]);
+    saveHistory([], user?.id ?? null);
+    if (user) void clearChatHistory(user.id).catch(() => undefined);
   }
 
   return (
@@ -310,7 +308,7 @@ export function AiChatLauncher() {
                 />
                 <button
                   type="submit"
-                  disabled={busy || !input.trim()}
+                  disabled={busy || authLoading || !input.trim()}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition hover:opacity-90 disabled:opacity-40"
                   aria-label="Send"
                 >
