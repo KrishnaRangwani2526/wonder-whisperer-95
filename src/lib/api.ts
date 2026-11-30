@@ -36,7 +36,7 @@ export const API_BASE = configuredApiBase || defaultApiBase;
 const isBrowser = typeof window !== "undefined";
 export const SHOULD_TRY_BACKEND =
   isBrowser &&
-  (Boolean(configuredApiBase) || isLocalHost || runningStandaloneFrontend || (!isHostedPreview && !isSandboxPreview));
+  (Boolean(configuredApiBase) || (isLocalHost && !isSandboxPreview) || runningStandaloneFrontend || (!isHostedPreview && !isSandboxPreview));
 
 const REQUEST_TIMEOUT_MS = 8_000;
 
@@ -85,6 +85,15 @@ async function sameOrigin<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) throw new Error(`${path} → ${res.status}`);
   return (await res.json()) as T;
+}
+
+async function askLiveCopilot(prompt: string) {
+  const response = await sameOrigin<{ text?: string }>("/api/chat", {
+    method: "POST",
+    body: JSON.stringify({ messages: [{ role: "user", content: prompt }] }),
+  });
+  if (!response.text) throw new Error("The live travel assistant did not return a response.");
+  return { text: response.text };
 }
 
 function destinationCards() {
@@ -174,11 +183,36 @@ export const api = {
     call<any>("/analyze", { method: "POST", body: JSON.stringify(body) }, () =>
       analyzeText({ text: body.text || body.url || "", source_label: body.url ? "url" : "text" })),
   flexSearch: (body: { origin: string; destination: string; date: string; flex_days?: number; travelers?: number }) =>
-    call<any>("/book/flex-search", { method: "POST", body: JSON.stringify(body) }, () => ({ results: [], best: null, savings_inr: 0, hint: "Live flex search needs the backend." })),
+    call<any>("/book/flex-search", { method: "POST", body: JSON.stringify(body) }, () => sameOrigin<any>("/api/flights", {
+      method: "POST",
+      body: JSON.stringify({ ...body, mode: "flex" }),
+    })),
   plan: (body: any) => call<any>("/plan", { method: "POST", body: JSON.stringify(body) }, () => localPlan(body)),
   optimize: (body: any) => call<any>("/optimize", { method: "POST", body: JSON.stringify(body) }, () => localPlan(body)),
   sightsee: (id: string) => call<any>(`/sightsee/${id}`, undefined, () => DESTINATIONS.find((d) => d.id === id) ?? null),
-  book: (body: any) => call<any>("/book/search", { method: "POST", body: JSON.stringify(body) }, () => localBook(body)),
+  book: async (body: { destination_id: string; travelers?: number; nights?: number; origin?: string; date?: string }) => {
+    const destination = DESTINATIONS.find((item) => item.id === body.destination_id);
+    if (!destination) throw new Error("Choose a known destination before searching flights.");
+    const date = body.date || new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    const search = { origin: body.origin ?? "DEL", destination: destination.nearest_airport_iata, date, travelers: body.travelers ?? 1 };
+    const request = { method: "POST", body: JSON.stringify({ ...search, destination_id: body.destination_id, nights: body.nights }) };
+    if (SHOULD_TRY_BACKEND) {
+      try {
+        const local = await call<any>("/book/search", request);
+        const liveFlights = (local.flights ?? []).filter((flight: any) =>
+          ["duffel", "duffel_live", "airlabs", "aviationstack"].includes(flight.source),
+        );
+        if (liveFlights.length) return { ...local, flights: liveFlights, trains: [], hotels: [], source: "live_provider" };
+      } catch {
+        // The same-origin route below is the hosted and local fallback.
+      }
+    }
+    const live = await sameOrigin<{ results: any[]; note?: string; source?: string }>("/api/flights", {
+      method: "POST",
+      body: JSON.stringify(search),
+    });
+    return { flights: live.results ?? [], trains: [], hotels: [], source: live.source, note: live.note };
+  },
   route: (body: any) => call<any>("/travel/route", { method: "POST", body: JSON.stringify(body) }, () => localRoute(body)),
   feedback: (body: { target_id: string; score: number; note?: string }) =>
     call<any>("/feedback", { method: "POST", body: JSON.stringify(body) }, () => ({ ok: true, offline: true })),
@@ -188,13 +222,11 @@ export const api = {
   trains: (body: { origin: string; destination: string; travelers?: number }) =>
     sameOrigin<{ results: any[]; live_seat_data: boolean; note: string }>("/api/trains", { method: "POST", body: JSON.stringify(body) }),
   ai: {
-    dreamEnhance: (body: { name: string; interests: string[] }) =>
-      call<{ text: string }>("/ai/dream-enhance", { method: "POST", body: JSON.stringify(body) }, () => ({
-        text: `${body.name} is a strong fit for ${body.interests.slice(0, 3).join(", ") || "your travel mood"}. It balances signature sights with practical travel costs.`,
-      })),
-    planEnhance: (body: { destination: string }) =>
-      call<{ text: string }>("/ai/plan-enhance", { method: "POST", body: JSON.stringify(body) }, () => ({
-        text: `For ${body.destination}, keep the first day light, start major sights early, reserve one flexible evening for food, and confirm airport or rail transfers before you lock hotels.`,
-      })),
+    dreamEnhance: (body: { name: string; interests: string[] }) => askLiveCopilot(
+      `Recommend current, specific places and local experiences for ${body.name} that match these interests: ${body.interests.join(", ") || "general travel"}. Include what to verify before booking and do not invent current prices.`,
+    ),
+    planEnhance: (body: { destination: string }) => askLiveCopilot(
+      `Give practical, current local travel tips for a trip to ${body.destination}: season, getting around, opening-day caveats, food, and costs only when they can be grounded. Keep it conversational.`,
+    ),
   },
 };

@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -140,7 +140,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const { user, displayName } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     document.documentElement.classList.remove("dark");
@@ -148,8 +152,23 @@ function SiteHeader() {
     localStorage.setItem("wc.theme", "light");
   }, []);
 
-  const logout = () => {
-    void signOut();
+  const logout = async () => {
+    if (signingOut) return false;
+    setSigningOut(true);
+    setLogoutError(null);
+    try {
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      const { error } = await signOut();
+      if (error) throw error;
+      await navigate({ to: "/auth", replace: true });
+      return true;
+    } catch {
+      setLogoutError("Could not sign out. Please try again.");
+      return false;
+    } finally {
+      setSigningOut(false);
+    }
   };
 
 
@@ -187,7 +206,8 @@ function SiteHeader() {
             <div className="flex items-center gap-3">
               <div className="flex flex-col items-end">
                 <span className="text-xs font-bold text-foreground">{displayName}</span>
-                <button onClick={logout} className="text-[10px] font-semibold text-muted-foreground hover:text-foreground">Logout</button>
+                <button disabled={signingOut} onClick={() => void logout()} className="text-[10px] font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50">{signingOut ? "Signing out…" : "Logout"}</button>
+                {logoutError && <span className="text-[10px] text-destructive">{logoutError}</span>}
               </div>
               <div className="h-8 w-8 rounded-full bg-brand text-background grid place-items-center font-bold text-xs shadow-soft">
                 {displayName[0]?.toUpperCase()}
@@ -241,13 +261,11 @@ function SiteHeader() {
             <li className="pt-2">
               {user ? (
                 <button
-                  onClick={() => {
-                    logout();
-                    setOpen(false);
-                  }}
+                  disabled={signingOut}
+                  onClick={() => { void logout().then((done) => { if (done) setOpen(false); }); }}
                   className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground/80 hover:bg-secondary"
                 >
-                  Log out ({displayName})
+                  {signingOut ? "Signing out…" : `Log out (${displayName})`}
                 </button>
               ) : (
                 <Link
@@ -258,6 +276,7 @@ function SiteHeader() {
                   Log in / Sign up
                 </Link>
               )}
+              {logoutError && <p className="px-3 text-xs text-destructive">{logoutError}</p>}
             </li>
             <li className="pt-1">
               <Link

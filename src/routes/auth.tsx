@@ -50,6 +50,18 @@ function AuthPage() {
     }
   }
 
+  async function lovableLogin() {
+    setErr(null);
+    setBusy(true);
+    try {
+      await lovable.auth.signInWithOAuth("lovable", { redirect_uri: window.location.origin });
+    } catch (e: any) {
+      setErr(e?.message || "Lovable sign-in failed. Try email instead.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -116,6 +128,15 @@ function AuthPage() {
             <path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.6 11.6 0 0 0 12 0 12 12 0 0 0 1.8 6.1l3.8 3C6.5 6.7 9 4.8 12 4.8z" />
           </svg>
           Continue with Google
+        </button>
+
+        <button
+          onClick={lovableLogin}
+          disabled={busy}
+          className="mb-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-secondary/60 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-secondary disabled:opacity-60"
+        >
+          <Compass className="h-4 w-4" />
+          Continue with Lovable
         </button>
 
         <div className="mb-4 flex items-center gap-3 text-[11px] uppercase tracking-wider text-muted-foreground">

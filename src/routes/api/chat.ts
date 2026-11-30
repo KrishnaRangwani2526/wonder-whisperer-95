@@ -64,7 +64,9 @@ const CITY_TO_IATA: Record<string, string> = {
 };
 
 function json(data: unknown, init?: ResponseInit) {
-  return Response.json(data, init);
+  const headers = new Headers(init?.headers);
+  headers.set("Cache-Control", "no-store");
+  return Response.json(data, { ...init, headers });
 }
 
 function toGeminiRole(role?: string) {
@@ -124,7 +126,7 @@ async function getLiveFlights(text: string) {
   const route = extractRoute(text);
   if (!route) return [];
   if (!/\b(flight|flights|fly|ticket|airfare|fare|cheapest|low price|offer)\b/i.test(text)) return [];
-  const duffelKey = process.env.DUFFEL_API_KEY;
+  const duffelKey = process.env["DUFFEL_API_KEY"];
   if (!duffelKey) return [];
   const date = extractDate(text);
   try {
@@ -136,6 +138,7 @@ async function getLiveFlights(text: string) {
         Accept: "application/json",
         "Duffel-Version": "v2",
       },
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         data: {
           slices: [{ origin: route.origin, destination: route.destination, departure_date: date, cabin_class: "economy" }],
@@ -175,17 +178,14 @@ async function getLiveFlights(text: string) {
 
 async function askGemini(apiKey: string, messages: ChatMessage[], liveFlights: unknown[], useSearch: boolean) {
   const latest = messages[messages.length - 1]?.content || "";
-  const contents = messages.slice(-10).map((message) => ({
-    role: toGeminiRole(message.role),
-    parts: [{ text: message.content || "" }],
-  }));
   const liveContext = liveFlights.length
     ? `\n\nLIVE FLIGHT OFFERS JSON (ground your flight answer only in this data):\n${JSON.stringify(liveFlights).slice(0, 5000)}`
     : "";
-  contents.push({
-    role: "user",
-    parts: [{ text: `Answer this as a real-time travel copilot, not from a canned dataset: ${latest}${liveContext}` }],
-  });
+  const recentMessages = messages.slice(-10);
+  const contents = recentMessages.map((message, index) => ({
+    role: toGeminiRole(message.role),
+    parts: [{ text: `${message.content || ""}${index === recentMessages.length - 1 ? liveContext : ""}` }],
+  }));
 
   const body: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -198,40 +198,69 @@ async function askGemini(apiKey: string, messages: ChatMessage[], liveFlights: u
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(useSearch ? 18_000 : 15_000),
   });
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(payload?.error?.message || `Gemini returned ${res.status}`);
-  const text = payload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || "").join("\n").trim();
+  const candidate = payload?.candidates?.[0];
+  const text = candidate?.content?.parts?.map((part: any) => part.text || "").join("\n").trim();
   if (!text) throw new Error("Gemini returned an empty response");
-  return text;
+  const sources = (candidate?.groundingMetadata?.groundingChunks ?? [])
+    .map((chunk: any) => chunk?.web)
+    .filter((web: any) => typeof web?.uri === "string")
+    .map((web: any) => ({ title: String(web.title || web.uri), url: web.uri }))
+    .filter((source: { title: string; url: string }, index: number, all: Array<{ title: string; url: string }>) =>
+      all.findIndex((item) => item.url === source.url) === index,
+    )
+    .slice(0, 5);
+  return { text, sources };
 }
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const geminiKey = process.env.GEMINI_API_KEY;
+        const contentLength = Number(request.headers.get("content-length") ?? 0);
+        if (contentLength > 32_000) return json({ text: "That message is too long. Shorten it and try again." }, { status: 413 });
+
+        const geminiKey = process.env["GEMINI_API_KEY"];
         if (!geminiKey) {
-          return json({ text: "GEMINI_API_KEY is missing from the server environment." }, { status: 503 });
+          return json({ text: "The live AI service is not configured for this app." }, { status: 503 });
         }
 
         const body = await request.json().catch(() => ({}));
-        const messages = Array.isArray(body.messages) ? body.messages as ChatMessage[] : [];
-        if (!messages.length) return json({ text: "Ask me a travel question to start." });
+        const rawMessages = Array.isArray(body.messages) ? body.messages : [];
+        if (JSON.stringify(rawMessages).length > 28_000) {
+          return json({ text: "That conversation is too long to send. Clear older messages and try again." }, { status: 413 });
+        }
+        const messages = rawMessages.slice(-20).map((message: any) => ({
+          role: message?.role === "assistant" || message?.role === "model" ? "assistant" : "user",
+          content: typeof message?.content === "string" ? message.content.trim() : "",
+        })).filter((message: ChatMessage) => message.content);
+        if (!messages.length || messages[messages.length - 1]?.role !== "user") {
+          return json({ text: "Ask me a travel question to start." }, { status: 400 });
+        }
+        if (messages.some((message: ChatMessage) => (message.content?.length ?? 0) > 8000)) {
+          return json({ text: "A message is too long. Please shorten it and try again." }, { status: 413 });
+        }
 
         const latest = messages[messages.length - 1]?.content || "";
         const liveFlights = await getLiveFlights(latest);
         try {
-          const text = await askGemini(geminiKey, messages, liveFlights, true);
-          return json({ text, live_flights: liveFlights, source: "gemini_google_search" });
+          const answer = await askGemini(geminiKey, messages, liveFlights, true);
+          const references = answer.sources.length
+            ? `\n\n**Sources**\n${answer.sources.map((source, index) => `${index + 1}. [${source.title}](${source.url})`).join("\n")}`
+            : "";
+          return json({ text: `${answer.text}${references}`, sources: answer.sources, live_flights: liveFlights, source: "gemini_google_search" });
         } catch (firstError) {
           try {
-            const text = await askGemini(geminiKey, messages, liveFlights, false);
-            return json({ text, live_flights: liveFlights, source: "gemini" });
+            const answer = await askGemini(geminiKey, messages, liveFlights, false);
+            return json({ text: answer.text, sources: [], live_flights: liveFlights, source: "gemini" });
           } catch (secondError) {
             const detail = secondError instanceof Error ? secondError.message : String(secondError);
             const first = firstError instanceof Error ? firstError.message : String(firstError);
-            return json({ text: `Gemini API error: ${detail || first}` }, { status: 502 });
+            console.error("Gemini travel assistant request failed", detail || first);
+            return json({ text: "The live travel assistant could not reach Gemini just now. Please try again shortly." }, { status: 502 });
           }
         }
       },

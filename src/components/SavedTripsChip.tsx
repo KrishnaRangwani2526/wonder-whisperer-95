@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bookmark, X, Edit3, Trash2, ArrowRight } from "lucide-react";
-import { patchTrip, useTrip } from "@/lib/tripStore";
+import { getTrip, patchTrip, useTrip } from "@/lib/tripStore";
 
 /**
  * Floating chip showing the count of saved trips + editable panel.
@@ -131,10 +131,7 @@ export function SavedTripsChip() {
 
 /** Programmatic helper for other pages to save an itinerary into the chip. */
 export function saveTripSnapshot(rec: { name: string; itinerary: any }) {
-  const cur = ((): any[] => {
-    if (typeof window === "undefined") return [];
-    try { return JSON.parse(sessionStorage.getItem("wc.trip.v1") || "{}").savedTrips || []; } catch { return []; }
-  })();
+  const cur = getTrip().savedTrips ?? [];
   const next = [{ id: `${Date.now()}`, saved_at: Date.now(), ...rec }, ...cur].slice(0, 12);
   patchTrip({ savedTrips: next });
 }

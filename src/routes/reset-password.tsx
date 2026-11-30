@@ -25,13 +25,32 @@ function ResetPasswordPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setReady(!!data.session));
+    let active = true;
+    let isRecovery = new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") isRecovery = true;
+      if (active && isRecovery) setReady(Boolean(session));
+    });
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      if (active && isRecovery) setReady(Boolean(sessionData.session));
+    }).catch(() => {
+      if (active) setReady(false);
+    });
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setErr(null);
+    if (!ready) {
+      setErr("Open this page from the password reset link in your email.");
+      setBusy(false);
+      return;
+    }
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (error) setErr(error.message);
@@ -59,7 +78,7 @@ function ResetPasswordPage() {
         </label>
         {err && <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{err}</p>}
         <button
-          disabled={busy}
+          disabled={busy || !ready}
           className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background disabled:opacity-60"
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} Update password

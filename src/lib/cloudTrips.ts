@@ -15,7 +15,8 @@ export async function listCloudTrips(): Promise<CloudTrip[]> {
   const { data, error } = await supabase
     .from("saved_trips")
     .select("id,name,data,updated_at")
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .limit(100);
   if (error) return [];
   return (data ?? []) as CloudTrip[];
 }
