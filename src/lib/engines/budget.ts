@@ -1,6 +1,8 @@
 // Deterministic budget optimizer — pure TS, unit-testable.
 // Allocates a total trip budget across categories using configurable weights
 // and travel style, then surfaces feasibility + savings tradeoffs.
+import { DESTINATIONS } from "@/data/destinations";
+import { predictDailySpend } from "@/ml/inference";
 
 export type TravelStyle = "shoestring" | "budget" | "mid" | "comfort" | "luxury";
 
@@ -34,6 +36,7 @@ export interface BudgetResult {
   allocation: BudgetAllocation;
   feasibility: "comfortable" | "tight" | "unrealistic";
   benchmark_per_person_per_day: number;
+  budget_source: "destination_model" | "general_style_baseline";
   tradeoffs: string[];
   savings_tips: string[];
 }
@@ -96,7 +99,13 @@ export function optimizeBudget(input: BudgetInput): BudgetResult {
   // map roughly to the same lifestyle band.
   const fxToInr: Record<string, number> = { INR: 1, USD: 84, EUR: 90, GBP: 105, AED: 23, SGD: 62, JPY: 0.55 };
   const ppdInInr = per_person_per_day * (fxToInr[currency] ?? 1);
-  const floor = STYLE_FLOOR_INR[style];
+  const normalizedDestination = input.destination.trim().toLowerCase();
+  const destination = DESTINATIONS.find((item) =>
+    item.id.toLowerCase() === normalizedDestination || item.name.toLowerCase() === normalizedDestination,
+  );
+  const floor = destination
+    ? predictDailySpend(destination, style, travelers)
+    : STYLE_FLOOR_INR[style];
   let feasibility: BudgetResult["feasibility"];
   if (ppdInInr >= floor * 1.2) feasibility = "comfortable";
   else if (ppdInInr >= floor * 0.75) feasibility = "tight";
@@ -134,6 +143,7 @@ export function optimizeBudget(input: BudgetInput): BudgetResult {
     allocation,
     feasibility,
     benchmark_per_person_per_day: Math.round(floor / (fxToInr[currency] ?? 1)),
+    budget_source: destination ? "destination_model" : "general_style_baseline",
     tradeoffs,
     savings_tips,
   };

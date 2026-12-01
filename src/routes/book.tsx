@@ -6,8 +6,13 @@ import { api } from "@/lib/api";
 import { PageHero } from "@/components/PageHero";
 import { FlexPriceLine } from "@/components/charts";
 import { useTrip } from "@/lib/tripStore";
+import { useAuth } from "@/hooks/useAuth";
 
-const PROFILE_KEY = "wc.travelerProfile";
+const PROFILE_KEY = "wc.travelerProfile.v2";
+
+function profileStorageKey(userId: string | null) {
+  return userId ? `${PROFILE_KEY}:user:${encodeURIComponent(userId)}` : `${PROFILE_KEY}:guest`;
+}
 
 // Common Indian origin cities → IATA
 const ORIGIN_CITIES: { code: string; label: string }[] = [
@@ -110,13 +115,19 @@ const inp = "w-full rounded-lg border border-input bg-background px-3 py-2 text-
 
 function BookPage() {
   const [trip] = useTrip();
+  const { user, loading: authLoading } = useAuth();
   const [origin, setOrigin] = useState<string>("DEL");
   const [destId, setDestId] = useState(DESTINATIONS[0].id);
   const [travelers, setTravelers] = useState(2);
   const [nights, setNights] = useState(4);
+  const [travelDate, setTravelDate] = useState("");
   const [tab, setTab] = useState<Tab>("flights");
   const [profile, setProfile] = useState<TravelerProfile>(DEFAULT_PROFILE);
+  const [profileScope, setProfileScope] = useState<string | null | undefined>(undefined);
+  const visibleProfile = profileScope === (user?.id ?? null) ? profile : DEFAULT_PROFILE;
   const [saved, setSaved] = useState(false);
+  const [flightStatus, setFlightStatus] = useState<"idle" | "loading" | "ready" | "empty" | "error">("idle");
+  const [flightError, setFlightError] = useState<string | null>(null);
   // Seed destination from Dream/Plan selection when present
   useEffect(() => {
     const sel = trip.selectedDestination?.id;
@@ -128,30 +139,53 @@ function BookPage() {
   const [hotels, setHotels] = useState<HotelOption[]>([]);
 
   useEffect(() => {
+    if (authLoading) return;
+    const scope = user?.id ?? null;
     try {
-      const raw = typeof window !== "undefined" ? window.localStorage.getItem(PROFILE_KEY) : null;
-      if (raw) setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(raw) });
-    } catch { /* ignore */ }
-  }, []);
+      const raw = window.localStorage.getItem(profileStorageKey(scope));
+      setProfile(raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : DEFAULT_PROFILE);
+    } catch {
+      setProfile(DEFAULT_PROFILE);
+    }
+    setProfileScope(scope);
+  }, [authLoading, user?.id]);
 
   useEffect(() => {
-    // Load booking options from backend
-    api.book({ destination_id: destId, travelers, nights, origin })
+    if (travelDate) return;
+    const date = new Date();
+    date.setDate(date.getDate() + 30);
+    setTravelDate(date.toISOString().slice(0, 10));
+  }, [travelDate]);
+
+  useEffect(() => {
+    if (!travelDate) return;
+    let active = true;
+    setFlightStatus("loading");
+    setFlightError(null);
+    api.book({ destination_id: destId, travelers, nights, origin, date: travelDate })
       .then((data: any) => {
+        if (!active) return;
         setFlights(data.flights || []);
         setTrains(data.trains || []);
         setHotels(data.hotels || []);
+        setFlightStatus(data.flights?.length ? "ready" : "empty");
+        setFlightError(data.note || null);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (!active) return;
         setFlights([]);
         setTrains([]);
         setHotels([]);
+        setFlightStatus("error");
+        setFlightError(error instanceof Error ? error.message : "Live flight search is unavailable.");
       });
-  }, [destId, travelers, nights, origin]);
+    return () => { active = false; };
+  }, [destId, travelers, nights, origin, travelDate]);
 
   function saveProfile() {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    if (profileScope !== (user?.id ?? null)) return;
+    window.localStorage.setItem(profileStorageKey(user?.id ?? null), JSON.stringify(profile));
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   }
@@ -163,14 +197,14 @@ function BookPage() {
       <PageHero
         eyebrow="Step 06 · Book"
         icon={<Plane className="h-3.5 w-3.5" />}
-        title={<>Save once. <span className="text-brand-gradient">Book in one tap.</span></>}
-        description="One profile drives flight, train and hotel checkouts. Compare side-by-side, then jump to the official site."
+        title={<>Compare live fares. <span className="text-brand-gradient">Book with the provider.</span></>}
+        description="Search real flight offers by route and date, then confirm the fare directly with the provider."
       />
 
       <section className="mx-auto max-w-7xl px-4 py-8">
         <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
           <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-7">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <Field label="Origin">
                 <select value={origin} onChange={(e) => setOrigin(e.target.value)} className={inp}>
                   {ORIGIN_CITIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
@@ -180,6 +214,9 @@ function BookPage() {
                 <select value={destId} onChange={(e) => setDestId(e.target.value)} className={inp}>
                   {DESTINATIONS.map((d) => <option key={d.id} value={d.id}>{d.name}, {d.state}</option>)}
                 </select>
+              </Field>
+              <Field label="Flight date">
+                <input type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} className={inp} />
               </Field>
               <Field label={`Travelers: ${travelers}`}>
                 <input type="range" min={1} max={8} value={travelers} onChange={(e) => setTravelers(+e.target.value)} className="w-full accent-[var(--brand)]" />
@@ -207,45 +244,43 @@ function BookPage() {
             </div>
             <div className="mt-4 space-y-3">
               {tab === "flights" && flights.map((f, i) => <FlightRow key={f.id} f={f} best={i === 0} />)}
-              {tab === "trains" && (trains.length ? trains.map((t, i) => <TrainRow key={t.id} t={t} best={i === 0} />) : <Empty msg="No rail link from Delhi for this destination." />)}
-              {tab === "hotels" && hotels.map((h, i) => <HotelRow key={h.id} h={h} nights={nights} best={i === 0} />)}
+              {tab === "flights" && !flights.length && <Empty msg={flightStatus === "loading" ? "Searching live flight offers…" : flightError || "No live fares were returned for this route and date."} />}
+              {tab === "trains" && (trains.length ? trains.map((t, i) => <TrainRow key={t.id} t={t} best={i === 0} />) : <div><Empty msg="Live train schedules and seat availability are not connected here. Check the official railway search before travel." /><div className="mt-3 flex justify-center"><BookLink href="https://www.irctc.co.in/nget/train-search">Search IRCTC</BookLink></div></div>)}
+              {tab === "hotels" && (hotels.length ? hotels.map((h, i) => <HotelRow key={h.id} h={h} nights={nights} best={i === 0} />) : <div><Empty msg="Live hotel rates are not connected here. Search current availability with a booking provider." /><div className="mt-3 flex justify-center"><BookLink href={`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(dest.name)}`}>Search Booking.com</BookLink></div></div>)}
             </div>
           </div>
 
           <aside className="space-y-4">
             <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-              <h3 className="flex items-center gap-2 font-display font-bold text-foreground"><User className="h-4 w-4" /> Your profile</h3>
-              <p className="text-xs text-muted-foreground">Stored locally in your browser. Never sent anywhere.</p>
+              <h3 className="flex items-center gap-2 font-display font-bold text-foreground"><User className="h-4 w-4" /> Traveler details</h3>
+              <p className="text-xs text-muted-foreground">Saved separately in this browser for each signed-in account.</p>
               <div className="mt-3 grid gap-3">
-                <input className={inp} placeholder="Full name" value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} />
-                <input className={inp} placeholder="Email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} />
-                <input className={inp} placeholder="Phone" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
-                <input className={inp} placeholder="Aadhaar / Passport last 4" value={profile.gov_id} onChange={(e) => setProfile({ ...profile, gov_id: e.target.value })} />
-                <input className={inp} placeholder="Origin city" value={profile.origin_city} onChange={(e) => setProfile({ ...profile, origin_city: e.target.value })} />
+                <input className={inp} placeholder="Full name" value={visibleProfile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} />
+                <input className={inp} placeholder="Email" value={visibleProfile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} />
+                <input className={inp} placeholder="Phone" value={visibleProfile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
+                <input className={inp} placeholder="Aadhaar / Passport last 4" value={visibleProfile.gov_id} onChange={(e) => setProfile({ ...profile, gov_id: e.target.value })} />
+                <input className={inp} placeholder="Origin city" value={visibleProfile.origin_city} onChange={(e) => setProfile({ ...profile, origin_city: e.target.value })} />
                 <div className="grid grid-cols-2 gap-2">
-                  <select className={inp} value={profile.meal_pref} onChange={(e) => setProfile({ ...profile, meal_pref: e.target.value as TravelerProfile["meal_pref"] })}>
+                  <select className={inp} value={visibleProfile.meal_pref} onChange={(e) => setProfile({ ...profile, meal_pref: e.target.value as TravelerProfile["meal_pref"] })}>
                     <option value="veg">Veg</option><option value="non-veg">Non-veg</option><option value="vegan">Vegan</option>
                   </select>
-                  <select className={inp} value={profile.seat_pref} onChange={(e) => setProfile({ ...profile, seat_pref: e.target.value as TravelerProfile["seat_pref"] })}>
+                  <select className={inp} value={visibleProfile.seat_pref} onChange={(e) => setProfile({ ...profile, seat_pref: e.target.value as TravelerProfile["seat_pref"] })}>
                     <option value="window">Window</option><option value="aisle">Aisle</option><option value="no-pref">No pref</option>
                   </select>
                 </div>
-                <button onClick={saveProfile} className="inline-flex items-center justify-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background hover:opacity-90">
+                <button disabled={authLoading || profileScope !== (user?.id ?? null)} onClick={saveProfile} className="inline-flex items-center justify-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-50">
                   {saved ? <><Check className="h-4 w-4" /> Saved</> : <><Save className="h-4 w-4" /> Save profile</>}
                 </button>
               </div>
             </div>
 
             <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground">Best combo for {dest.name}</div>
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">Live flight search · {dest.name}</div>
               <div className="mt-2 text-sm text-foreground/80">
-                ✈ {flights[0]?.airline} from ₹{flights[0]?.price_inr.toLocaleString("en-IN")}<br/>
-                🏨 {hotels[0]?.name} · ₹{(hotels[0]?.price_per_night_inr * nights).toLocaleString("en-IN")} ({nights} nts)
+                {flights[0] ? <>✈ {flights[0].airline} · ₹{flights[0].price_inr.toLocaleString("en-IN")} total for {travelers}<br /></> : "No live fare available yet."}
+                {nights} nights · hotel prices not supplied by this search
               </div>
-              <div className="mt-2 font-display text-2xl font-bold text-brand-gradient">
-                ₹{((flights[0]?.price_inr ?? 0) + (hotels[0]?.price_per_night_inr ?? 0) * nights).toLocaleString("en-IN")}
-              </div>
-              <div className="mt-1 text-[11px] text-muted-foreground">Estimated total · flight + {nights}-night stay</div>
+              {flightStatus === "ready" && <div className="mt-2 text-[11px] text-muted-foreground">Live offers can change; confirm fare rules and final price before booking.</div>}
             </div>
           </aside>
         </div>
@@ -256,8 +291,8 @@ function BookPage() {
 
       <section className="mx-auto max-w-7xl px-4 pb-12">
         <div className="rounded-2xl border border-dashed border-border bg-secondary/40 p-5 text-sm text-muted-foreground">
-          <b className="text-foreground">Ranking formula:</b> 50% cheapest fare · 20% shortest duration · 20% fewest stops · 10% airline rating.
-          One-tap book pre-fills the official site — you finish payment there. We never store payment info.
+          <b className="text-foreground">Live flight offers:</b> sorted by displayed fare. Check baggage and fare rules with the provider before you book.
+          This app does not issue tickets or process payment. Train-seat availability and hotel prices are not live here.
         </div>
       </section>
 

@@ -141,7 +141,7 @@ function PlanPage() {
           </label>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
-            <p className="text-xs text-muted-foreground">Engine: deterministic itinerary + multi-criteria rank.</p>
+            <p className="text-xs text-muted-foreground">Engine: learned daily activity density + transparent multi-criteria ranking.</p>
             <button
               type="submit"
               disabled={mutation.isPending}
@@ -262,6 +262,7 @@ function PlanPage() {
                   <div className="mt-3 flex flex-wrap gap-2 text-xs">
                     <span className={`rounded-full border px-2.5 py-1 font-medium capitalize ${PACE_TINT[opt.pace]}`}>{opt.pace}</span>
                     <span className="rounded-full border border-border bg-secondary px-2.5 py-1 font-medium">{opt.duration_days} days</span>
+                    <span className="rounded-full border border-border bg-secondary px-2.5 py-1 font-medium">~{opt.activities_per_day} activities/day</span>
                     <span className="rounded-full border border-border bg-secondary px-2.5 py-1 font-medium">{inr(opt.cost_inr)}</span>
                     <span className="rounded-full border border-border bg-secondary px-2.5 py-1 font-medium">{inr(opt.per_person_per_day_inr)}/day/pp</span>
                   </div>

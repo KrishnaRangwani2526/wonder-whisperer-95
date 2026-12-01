@@ -2,6 +2,7 @@
 
 import { DESTINATIONS, type Destination } from "@/data/destinations";
 import { estimateCostForDestination, type CostStyle } from "./cost";
+import { predictActivitiesPerDay } from "@/ml/inference";
 
 export type PlanVariant = "quick" | "scenic" | "deepdive";
 
@@ -26,6 +27,7 @@ export interface DayPlan {
   evening: string;
   food_pick: string;
   pace: "easy" | "balanced" | "packed";
+  activities_per_day: number;
 }
 
 export interface ItineraryOption {
@@ -78,7 +80,7 @@ function pick<T>(arr: T[], i: number): T {
   return arr[i % arr.length];
 }
 
-function buildDays(dest: Destination, days: number, variant: PlanVariant, startDate?: string): DayPlan[] {
+function buildDays(dest: Destination, days: number, variant: PlanVariant, startDate: string | undefined, activitiesPerDay: number): DayPlan[] {
   const meta = VARIANT_META[variant];
   const hl = dest.highlights;
   const food = dest.famous_food;
@@ -105,6 +107,7 @@ function buildDays(dest: Destination, days: number, variant: PlanVariant, startD
       const idx = i - 1;
       const main = pick(hl, idx);
       const second = pick(hl, idx + 1);
+      const optional = pick(hl, idx + 2);
       title = `${main}`;
       morning =
         variant === "deepdive"
@@ -114,6 +117,8 @@ function buildDays(dest: Destination, days: number, variant: PlanVariant, startD
         variant === "quick"
           ? `Pair with a quick stop at ${second}.`
           : `Lunch break, then explore ${second} at your own pace.`;
+      if (activitiesPerDay >= 2.8) afternoon += ` Optional nearby stop: ${optional}, if transfer times allow.`;
+      if (activitiesPerDay < 1.7) afternoon = `Keep the afternoon flexible after ${main}; add ${second} only if you have energy.`;
       evening =
         variant === "deepdive"
           ? `Workshop or local interaction. Dinner of ${pick(food, idx)}.`
@@ -148,6 +153,8 @@ export function generateItineraryOptions(input: PlanInput): ItineraryOption[] {
     const meta = VARIANT_META[variant];
     const days = Math.max(2, baseDays + meta.daysDelta);
     const style: CostStyle = meta.style ?? input.style ?? "mid";
+    const modelPace = variant === "quick" ? "packed" : variant === "deepdive" ? "relaxed" : "balanced";
+    const activitiesPerDay = predictActivitiesPerDay(modelPace, input.travelers, days, dest);
 
     const cost = estimateCostForDestination(dest, {
       destination_id: dest.id,
@@ -158,7 +165,7 @@ export function generateItineraryOptions(input: PlanInput): ItineraryOption[] {
       include_train: input.include_train,
     });
 
-    const dayPlans = buildDays(dest, days, variant, input.start_date);
+    const dayPlans = buildDays(dest, days, variant, input.start_date, activitiesPerDay);
 
     const reasons: string[] = [meta.blurb];
     if (variant === "quick" && days <= input.duration_days)
@@ -181,6 +188,7 @@ export function generateItineraryOptions(input: PlanInput): ItineraryOption[] {
       cost_inr: cost.grand_total_inr,
       per_person_per_day_inr: cost.per_person_per_day,
       pace: meta.pace,
+      activities_per_day: activitiesPerDay,
       highlights_covered: covered,
       reasons,
     };

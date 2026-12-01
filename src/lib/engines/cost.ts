@@ -1,6 +1,7 @@
 // Cost estimation engine — quick per-trip cost rollup using destination data.
 
 import { DESTINATIONS, type Destination } from "@/data/destinations";
+import { predictDailySpend } from "@/ml/inference";
 
 export type CostStyle = "shoestring" | "budget" | "mid" | "comfort" | "luxury";
 
@@ -20,6 +21,7 @@ export interface CostInput {
   include_flight?: boolean;
   include_train?: boolean;
   origin_iata?: string; // currently unused; reserved for matrix
+  month?: number;
 }
 
 export interface CostBreakdown {
@@ -48,7 +50,7 @@ export function estimateCost(input: CostInput): CostBreakdown {
 export function estimateCostForDestination(dest: Destination, input: CostInput): CostBreakdown {
   const style: CostStyle = input.style ?? "mid";
   const m = STYLE_MULT[style];
-  const pppd = Math.round(dest.cost_per_day_inr * m);
+  const pppd = predictDailySpend(dest, style, input.travelers, input.month);
 
   // Split pppd across categories
   const accommodation = Math.round(pppd * 0.45);
@@ -76,6 +78,7 @@ export function estimateCostForDestination(dest: Destination, input: CostInput):
   if (dest.approx_train_inr_from_del === 0 && input.include_train) {
     notes.push("No direct rail link from Delhi — train cost is 0.");
   }
+  notes.push("Daily ground costs are modelled planning estimates, not live prices or booking quotes.");
 
   return {
     destination: dest.name,

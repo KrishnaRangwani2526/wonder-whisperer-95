@@ -4,6 +4,7 @@ import { Sliders, ArrowRight, MessageSquare, Plus, Trash2, Save, Wallet, GripVer
 import { DESTINATIONS } from "@/data/destinations";
 import { PageHero } from "@/components/PageHero";
 import { useTrip, patchTrip } from "@/lib/tripStore";
+import { optimizeBudget, type TravelStyle } from "@/lib/engines/budget";
 
 interface Search { ids?: string; days?: number; budget?: number }
 
@@ -106,6 +107,15 @@ function OptimizePage() {
     rows.forEach((r) => { (grouped[r.day] ||= []).push(r); });
     return grouped;
   }, [rows]);
+
+  const budgetPlan = useMemo(() => optimizeBudget({
+    destination: destName,
+    total_budget: budget,
+    duration_days: Math.max(1, Object.keys(byDay).length),
+    travelers,
+    style: (trip.planQuery?.style || "mid") as TravelStyle,
+    has_flight: true,
+  }), [destName, budget, byDay, travelers, trip.planQuery?.style]);
 
   function updateRow(id: string, patch: Partial<Row>) {
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -287,6 +297,25 @@ function OptimizePage() {
                 {rows.length} rows · {Object.keys(byDay).length} days · {travelers} travelers<br />
                 Per-person-per-day ~ <b className="text-foreground">₹{Math.round(totalCost / Math.max(1, travelers) / Math.max(1, Object.keys(byDay).length)).toLocaleString("en-IN")}</b>
               </div>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">Modelled budget split</div>
+              <p className="mt-1 text-sm font-semibold text-foreground">
+                {budgetPlan.budget_source === "destination_model" ? "Destination cost model" : "Travel-style baseline"} · {budgetPlan.feasibility}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Benchmark ~₹{budgetPlan.benchmark_per_person_per_day.toLocaleString("en-IN")} per person/day
+              </p>
+              <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <li>Stay ₹{budgetPlan.allocation.accommodation.toLocaleString("en-IN")}</li>
+                <li>Food ₹{budgetPlan.allocation.food.toLocaleString("en-IN")}</li>
+                <li>Flights ₹{budgetPlan.allocation.flights.toLocaleString("en-IN")}</li>
+                <li>Activities ₹{budgetPlan.allocation.activities.toLocaleString("en-IN")}</li>
+                <li>Local travel ₹{budgetPlan.allocation.local_transport.toLocaleString("en-IN")}</li>
+                <li>Other ₹{budgetPlan.allocation.misc.toLocaleString("en-IN")}</li>
+              </ul>
+              <p className="mt-2 text-[11px] text-muted-foreground">Planning estimates only; confirm fares and stays before booking.</p>
             </div>
           </aside>
         </div>

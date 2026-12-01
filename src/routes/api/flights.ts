@@ -12,7 +12,7 @@ type FlightOffer = {
   price_inr: number;
   price_raw: string;
   currency: string;
-  cabin: string;
+  class: string;
   refundable: boolean;
   baggage: string;
   external_url: string;
@@ -59,7 +59,7 @@ function formatOffers(payload: any, origin: string, destination: string): Flight
       price_inr: priceInr,
       price_raw: `${amount} ${currency}`,
       currency,
-      cabin: String(slice.cabin_class ?? "economy"),
+      class: ({ economy: "Economy", premium_economy: "Premium Eco", business: "Business", first: "Business" } as Record<string, string>)[String(slice.cabin_class ?? "economy")] ?? "Economy",
       refundable: refundRule?.allowed === true,
       baggage: "Check fare rules",
       external_url: `https://www.google.com/travel/flights?q=Flights%20from%20${encodeURIComponent(origin)}%20to%20${encodeURIComponent(destination)}`,

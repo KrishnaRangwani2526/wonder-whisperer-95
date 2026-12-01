@@ -51,6 +51,7 @@ const SUGGESTIONS = [
 
 export function AiChatLauncher() {
   const { user, loading: authLoading } = useAuth();
+  const activeUserId = useRef<string | null>(null);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -65,6 +66,7 @@ export function AiChatLauncher() {
   useEffect(() => {
     if (authLoading) return;
     const userId = user?.id ?? null;
+    activeUserId.current = userId;
     setMessages(loadHistory(userId));
     if (!userId) return;
     let cancelled = false;
@@ -106,6 +108,7 @@ export function AiChatLauncher() {
   async function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy || authLoading) return;
+    const userId = user?.id ?? null;
     const next: Msg[] = [...messages, { role: "user", content: trimmed, ts: Date.now() }];
     setMessages(next);
     saveHistory(next, user?.id ?? null);
@@ -114,6 +117,7 @@ export function AiChatLauncher() {
     setBusy(true);
     try {
       const res = await ask(next);
+      if (activeUserId.current !== userId) return;
       const reply = res.text || "(no reply)";
       const final: Msg[] = [...next, { role: "assistant", content: reply, ts: Date.now() }];
       setMessages(final);
@@ -121,6 +125,7 @@ export function AiChatLauncher() {
       if (user) void logChat(user.id, "assistant", reply);
 
     } catch (e) {
+      if (activeUserId.current !== userId) return;
       const msg = e instanceof Error ? e.message : "Request failed";
       const final: Msg[] = [...next, { role: "assistant", content: `⚠️ ${msg}`, ts: Date.now() }];
       setMessages(final);

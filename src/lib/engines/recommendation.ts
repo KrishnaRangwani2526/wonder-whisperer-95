@@ -1,5 +1,7 @@
 // Recommendation engine — interests are HARD filters, score only ranks survivors.
 import { DESTINATIONS, type Destination, type Interest, type Season } from "@/data/destinations";
+import { scoreDestinationPreference } from "@/ml/inference";
+import type { Style } from "@/ml/features";
 
 export interface DreamInput {
   interests: Interest[];
@@ -8,6 +10,7 @@ export interface DreamInput {
   origin_iata?: string;
   max_budget_per_day_inr?: number;
   avoid_crowds?: boolean;
+  style?: Style;
 }
 
 export interface DestinationMatch {
@@ -40,6 +43,15 @@ export function recommendDestinations(input: DreamInput, limit = 6): Destination
   if (avoid_crowds) {
     pool = pool.filter((d) => d.crowd_factor <= 0.75);
   }
+
+  const modelPreferences = {
+    interests,
+    budget_inr: max_budget_per_day_inr,
+    days: duration_days ?? 5,
+    avoid_crowds,
+    seasons,
+    style: input.style,
+  };
 
   // ---- SOFT SCORING on survivors ----
   const scored = pool.map<DestinationMatch>((d) => {
@@ -82,7 +94,9 @@ export function recommendDestinations(input: DreamInput, limit = 6): Destination
       if (d.crowd_factor < 0.5) reasons.push("Off the beaten path");
     }
 
-    return { destination: d, score: Math.max(0, Math.min(1, score)), reasons };
+    const ruleScore = Math.max(0, Math.min(1, score));
+    const learnedScore = scoreDestinationPreference(modelPreferences, d);
+    return { destination: d, score: Math.max(0, Math.min(1, ruleScore * 0.65 + learnedScore * 0.35)), reasons };
   });
 
   return scored.sort((a, b) => b.score - a.score).slice(0, limit);

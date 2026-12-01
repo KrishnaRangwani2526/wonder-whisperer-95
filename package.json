@@ -9,6 +9,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "ml:train": "bun src/ml/train.ts",
+    "test:models": "bun test tests/travel-models.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
