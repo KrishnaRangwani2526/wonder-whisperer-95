@@ -17,6 +17,10 @@ export const Route = createFileRoute("/travel")({
     meta: [
       { title: "Travel — Live city map & POIs | WanderCompanion" },
       { name: "description", content: "City-focused map with viewpoints, food, hotels and transit. Pick stops, get the shortest route drawn live." },
+      { property: "og:title", content: "Travel — City map and nearby places" },
+      { property: "og:description", content: "Explore places to eat, stay and visit, then map a route through your chosen stops." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   validateSearch: (s: Record<string, unknown>): Search => ({ ids: typeof s.ids === "string" ? s.ids : undefined }),

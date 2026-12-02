@@ -10,6 +10,10 @@ export const Route = createFileRoute("/analyze")({
     meta: [
       { title: "Analyze — Audit any itinerary | WanderCompanion" },
       { name: "description", content: "Paste a URL, PDF or text — Gemini scores it on budget, comfort, exploration and value, and tells you what to swap." },
+      { property: "og:title", content: "Analyze — Review a travel itinerary" },
+      { property: "og:description", content: "Review a trip plan for budget, comfort, exploration and value, then see what to improve." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AnalyzePage,

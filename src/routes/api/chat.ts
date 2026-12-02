@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 type ChatMessage = { role?: string; content?: string };
+type SourceLink = { title: string; url: string };
+type GeminiResponse = {
+  error?: { message?: string };
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string }> };
+    groundingMetadata?: {
+      groundingChunks?: Array<{ web?: { title?: string; uri?: string } }>;
+    };
+  }>;
+};
 
 const GEMINI_MODEL = "gemini-2.5-flash";
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
@@ -194,22 +204,27 @@ async function askGemini(apiKey: string, messages: ChatMessage[], liveFlights: u
   };
   if (useSearch) body.tools = [{ google_search: {} }];
 
-  const res = await fetch(`${GEMINI_ENDPOINT}?key=${apiKey}`, {
+  const res = await fetch(GEMINI_ENDPOINT, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(useSearch ? 18_000 : 15_000),
   });
-  const payload = await res.json().catch(() => ({}));
+  const payload = (await res.json().catch(() => ({}))) as GeminiResponse;
   if (!res.ok) throw new Error(payload?.error?.message || `Gemini returned ${res.status}`);
   const candidate = payload?.candidates?.[0];
-  const text = candidate?.content?.parts?.map((part: any) => part.text || "").join("\n").trim();
+  const text = candidate?.content?.parts?.map((part) => part.text || "").join("\n").trim();
   if (!text) throw new Error("Gemini returned an empty response");
-  const sources = (candidate?.groundingMetadata?.groundingChunks ?? [])
-    .map((chunk: any) => chunk?.web)
-    .filter((web: any) => typeof web?.uri === "string")
-    .map((web: any) => ({ title: String(web.title || web.uri), url: web.uri }))
-    .filter((source: { title: string; url: string }, index: number, all: Array<{ title: string; url: string }>) =>
+  const sources: SourceLink[] = (candidate?.groundingMetadata?.groundingChunks ?? [])
+    .flatMap((chunk) => {
+      const web = chunk.web;
+      if (!web || typeof web.uri !== "string") return [];
+      return [{ title: typeof web.title === "string" ? web.title : web.uri, url: web.uri }];
+    })
+    .filter((source, index, all) =>
       all.findIndex((item) => item.url === source.url) === index,
     )
     .slice(0, 5);

@@ -7,6 +7,7 @@ import {
   HeadContent,
   Scripts,
   ErrorComponentProps,
+  useNavigate,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Menu, X, Compass, ArrowUpRight } from "lucide-react";

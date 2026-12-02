@@ -134,6 +134,7 @@ function buildDays(dest: Destination, days: number, variant: PlanVariant, startD
       evening,
       food_pick: pick(food, i),
       pace: meta.pace,
+      activities_per_day: activitiesPerDay,
     });
   }
   return plans;

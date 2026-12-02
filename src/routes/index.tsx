@@ -20,6 +20,13 @@ export const Route = createFileRoute("/")({
         content:
           "Dream, analyze, plan, optimize, sightsee, book and travel — seven smart tools to design unforgettable Indian trips.",
       },
+      { property: "og:title", content: "WanderCompanion — Your complete India travel guide" },
+      {
+        property: "og:description",
+        content: "Dream, analyze, plan, optimize, sightsee, book and travel with a personal India travel copilot.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: LandingPage,

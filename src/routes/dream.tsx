@@ -18,6 +18,10 @@ export const Route = createFileRoute("/dream")({
     meta: [
       { title: "Dream — Discover India by your mood | WanderCompanion" },
       { name: "description", content: "Pick interests, duration, season and budget. Get destinations that actually match — plus AI suggestions for anything off-list." },
+      { property: "og:title", content: "Dream — Discover India by your mood" },
+      { property: "og:description", content: "Find Indian destinations that fit your interests, season, trip length and budget." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: DreamPage,

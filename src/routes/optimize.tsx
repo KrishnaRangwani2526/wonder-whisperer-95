@@ -12,6 +12,10 @@ export const Route = createFileRoute("/optimize")({
   head: () => ({ meta: [
     { title: "Optimize — Editable itinerary + AI budget chat | WanderCompanion" },
     { name: "description", content: "Edit each day, watch the budget bar live, and chat with an AI budget optimizer on the side." },
+    { property: "og:title", content: "Optimize — Tune your trip budget" },
+    { property: "og:description", content: "Adjust an editable day-by-day plan and find practical ways to stay within budget." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   validateSearch: (s: Record<string, unknown>): Search => ({
     ids: typeof s.ids === "string" ? s.ids : undefined,
