@@ -38,6 +38,9 @@ export async function chat(messages: ChatMsg[]) {
     });
     const json = await res.json().catch(() => null);
     if (res.ok && json?.text) return { text: json.text as string, error: false };
+    if (json?.error === "gemini_key_invalid" && typeof json.text === "string") {
+      return { text: `⚠️ ${json.text}`, error: true };
+    }
     lastFailure = json?.text || `/api/chat returned ${res.status}`;
   } catch {
     lastFailure = "Same-origin Gemini chat route is unavailable.";

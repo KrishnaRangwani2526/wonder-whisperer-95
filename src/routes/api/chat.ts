@@ -275,6 +275,15 @@ export const Route = createFileRoute("/api/chat")({
             const detail = secondError instanceof Error ? secondError.message : String(secondError);
             const first = firstError instanceof Error ? firstError.message : String(firstError);
             console.error("Gemini travel assistant request failed", detail || first);
+            if (/api key not valid|invalid api key|api_key_invalid/i.test(detail || first)) {
+              return json(
+                {
+                  error: "gemini_key_invalid",
+                  text: "Google rejected the saved Gemini API key. Replace GEMINI_API_KEY with a valid key from Google AI Studio.",
+                },
+                { status: 401 },
+              );
+            }
             return json({ text: "The live travel assistant could not reach Gemini just now. Please try again shortly." }, { status: 502 });
           }
         }
