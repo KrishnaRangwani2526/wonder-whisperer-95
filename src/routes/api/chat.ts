@@ -275,16 +275,35 @@ export const Route = createFileRoute("/api/chat")({
             const detail = secondError instanceof Error ? secondError.message : String(secondError);
             const first = firstError instanceof Error ? firstError.message : String(firstError);
             console.error("Gemini travel assistant request failed", detail || first);
-            if (/api key not valid|invalid api key|api_key_invalid/i.test(detail || first)) {
-              return json(
-                {
-                  error: "gemini_key_invalid",
-                  text: "Google rejected the saved Gemini API key. Replace GEMINI_API_KEY with a valid key from Google AI Studio.",
-                },
-                { status: 401 },
-              );
+            const combined = `${detail} ${first}`.toLowerCase();
+            if (/api key not valid|invalid api key|api_key_invalid/.test(combined)) {
+              return json({
+                error: "gemini_key_invalid",
+                text: "Google rejected the saved Gemini key. Replace GEMINI_API_KEY with a valid key from Google AI Studio.",
+              }, { status: 401 });
             }
-            return json({ text: "The live travel assistant could not reach Gemini just now. Please try again shortly." }, { status: 502 });
+            if (/quota|resource_exhausted|rate.?limit|too many requests|429/.test(combined)) {
+              return json({
+                error: "gemini_quota",
+                text: "Gemini is temporarily unavailable because the key reached a usage limit. Check its Google AI Studio quota, then try again.",
+              }, { status: 429 });
+            }
+            if (/permission|forbidden|not enabled|403|access denied/.test(combined)) {
+              return json({
+                error: "gemini_access",
+                text: "Google denied Gemini access for this key. Check that the Gemini API is enabled for its Google project.",
+              }, { status: 403 });
+            }
+            if (/timeout|timed out|abort|network|fetch failed/.test(combined)) {
+              return json({
+                error: "gemini_timeout",
+                text: "Gemini did not respond in time. Please try again shortly.",
+              }, { status: 504 });
+            }
+            return json({
+              error: "gemini_unavailable",
+              text: "Gemini could not complete this request. Check the key, Gemini API access, and Google AI Studio quota.",
+            }, { status: 502 });
           }
         }
       },

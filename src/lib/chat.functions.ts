@@ -38,7 +38,7 @@ export async function chat(messages: ChatMsg[]) {
     });
     const json = await res.json().catch(() => null);
     if (res.ok && json?.text) return { text: json.text as string, error: false };
-    if (json?.error === "gemini_key_invalid" && typeof json.text === "string") {
+    if (typeof json?.error === "string" && json.error.startsWith("gemini_") && typeof json.text === "string") {
       return { text: `⚠️ ${json.text}`, error: true };
     }
     lastFailure = json?.text || `/api/chat returned ${res.status}`;
@@ -70,7 +70,7 @@ export async function chat(messages: ChatMsg[]) {
   }
 
   return {
-    text: `⚠️ Live AI is not connected. ${lastFailure}\n\nFor local runs, add your own \`GEMINI_API_KEY\` to \`backend/.env\` and start the Python backend. Published AI uses the app's server-side Gemini setting.`,
+    text: `⚠️ Live AI is not connected. ${lastFailure}\n\nCheck that GEMINI_API_KEY is set in the app's server settings and that Gemini API access is enabled.`,
     error: true,
   };
 }
